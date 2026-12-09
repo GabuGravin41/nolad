@@ -260,6 +260,11 @@ The author trained two types of classification model.
 - **Type 1 (vertebra level).** The input is the 15 slices of one vertebra; the output is the label of that vertebra. Backbones: EfficientNetV2-S at 512 pixels and ConvNeXt-tiny at 384 pixels.
 - **Type 2 (patient level).** The input is all $7 \times 15 = 105$ slices of a patient, read by one LSTM. The outputs are the seven vertebra labels and `patient_overall`. Processing 105 slices at once requires much memory, so this type uses small backbones (ConvNeXt nano, pico and tiny; NFNet-L0) and a batch size of 1.
 
+<Diagram
+  id="rsna-cspine-twostage"
+  caption="Qishen Ha's two-stage cervical spine fracture pipeline: a 7-channel 3D U-Net at 128³ voxels segments C1–C7 to crop each vertebra, 15 slices per crop are stacked with ±2 neighbours and the predicted vertebra mask (6 channels), and parallel Type 1 (15-slice per-vertebra) and Type 2 (105-slice patient-level) 2D CNN + LSTM models predict C1–C7 and patient_overall."
+/>
+
 <Deep title="Tensor shapes in a type-2 forward pass" kind="code">
 
 A Nolad illustration of the tensor shapes; the winner's implementation is linked from his discussion post.

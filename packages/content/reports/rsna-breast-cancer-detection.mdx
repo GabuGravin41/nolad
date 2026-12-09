@@ -207,6 +207,11 @@ Regularisation consisted of dropout 0.5 before the classifier and stochastic dep
 
 **Global max pooling** replaces the usual average pooling before the classifier. A cancer occupies a small region of the image. Average pooling mixes its features with those of all other locations, while max pooling passes on the strongest local response. The winner's expectation was that generalised-mean pooling would be best, followed by max and then average pooling; the final models used max pooling.
 
+<Diagram
+  id="rsna-mammo-maxpool"
+  caption="Top: Đăng Nguyễn Hồng's breast cancer pipeline crops with YOLOX-nano, processes 2048 × 1024 images through four ConvNeXt-small networks trained with five external datasets and a soft positive target of 0.8, and binarises the per-breast mean at 0.31 (0.55 private pF1). Bottom: on a 64 × 32 (HW = 2,048) stride-32 feature map, global max pooling preserves a localised lesion response whereas average pooling dilutes it by 1/2,048."
+/>
+
 <Deep title="Average, max and generalised-mean pooling" kind="math">
 
 A backbone produces a feature map $F \in \mathbb{R}^{C \times H \times W}$ with $C$ channels on an $H \times W$ grid. Pooling reduces each channel $c \in \{1, \dots, C\}$ to one number $z_c$:

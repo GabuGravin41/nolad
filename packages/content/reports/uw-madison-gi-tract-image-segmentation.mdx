@@ -258,6 +258,11 @@ which is thresholded at 0.4. Slices that the classifiers rejected keep an empty 
 
 The two families receive different context. The 2.5D models see three slices spanning five slice positions around the slice being segmented, and their predictions for neighbouring slices are made independently. The 3D models process the whole volume. The write-ups report the fusion weights but not a separate score for the 3D group within the final ensemble.
 
+<Diagram
+  id="uw-madison-gi-fusion"
+  caption="Team nccsm's UW-Madison GI tract segmentation architecture: Stage 1 classification U-Nets gate each slice per organ (>12 pixels above 0.6) so empty slices output empty masks without triggering the Dice = 0 and 3D Hausdorff penalty, while positive slices combine 2.5D stride-2 U-Nets/UPerNets (weight 0.6) and 3D MONAI SegResNets (weight 0.4) in logit space."
+/>
+
 <Bars
   data={[
     ["3D SegResNet baseline (yiheng MONAI pipeline, public)", 0.877],

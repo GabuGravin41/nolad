@@ -190,6 +190,11 @@ In the authors' ablation, CutMix, finger dropout and face or pose dropout each a
 
 A landmark sequence is treated as an image whose width is time (up to 384 frames), whose height is the 130 landmarks, and whose channels are the coordinates $x$, $y$, $z$. A 2D convolution with batch normalisation, followed by a linear layer over the flattened landmark axis, produces one feature vector per frame. There are five such modules. One reads all landmarks and outputs 208 dimensions. Four read one landmark type each (left hand, right hand, face, pose) and output 52 dimensions each; their outputs are concatenated into a second 208-dimensional vector. The encoder receives both vectors for each frame.
 
+<Diagram
+  id="asl-squeezeformer"
+  caption="Winning ASL fingerspelling architecture within the 40 MB TensorFlow Lite CPU cap: 130 MediaPipe landmarks pass through a two-branch 2D convolutional extractor (208 + 208 dimensions), a rotary-attention Squeezeformer without temporal downsampling, a two-layer causal transformer decoder with key–value caching, and a confidence head with fallback string. Two seeds averaged at each decoding step occupy 39,988 KB."
+/>
+
 <Foundation id="convolution" />
 
 ### Encoder

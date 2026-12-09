@@ -204,6 +204,11 @@ The models were trained to predict the **diagnosis** with cross-entropy over the
 
 The melanoma score is the softmax probability of MEL. The team reports that this target improved the AUC by about 0.01 compared with binary cross-entropy.
 
+<Diagram
+  id="siim-isic-multiclass-rank"
+  caption="Team All Data Are Ext's SIIM-ISIC melanoma workflow: pooling ISIC 2018–2020 with patient-grouped folds, training nine-class diagnosis CNNs (+0.01 AUC over binary), selecting ensembles by multi-year cv_all (0.9845) rather than the noisy public leaderboard (SD ≈ 0.020), and combining 5-fold × 8-TTA outputs by percentile rank averaging (0.9490 private AUC)."
+/>
+
 <Foundation id="softmax-cross-entropy" />
 
 <Deep title="The softmax melanoma probability as a binary score" kind="math">

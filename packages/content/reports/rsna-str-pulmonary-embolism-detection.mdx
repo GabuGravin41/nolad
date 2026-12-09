@@ -201,6 +201,11 @@ The CNN gives a 2048-dimensional embedding for each slice. The number of slices 
 
 Each element of the sequence is concatenated with its differences to the previous and the next element, which gives $3 \times 2048$ features per position. A single **bidirectional GRU** layer reads the sequence. Its per-position outputs predict the image labels. For the exam labels, the outputs are pooled by an **attention-weighted average** and by **max pooling**, and the two pooled vectors are concatenated.
 
+<Diagram
+  id="rsna-pe-resize-gru"
+  caption="Guanshuo Xu's RSNA-STR pulmonary embolism pipeline: an EfficientNet-B0 crops the lungs, SE-ResNeXt-50/101 encodes 3 adjacent slices in 1 epoch, linear resizing maps 100–1,000+ slice embeddings to fixed length M = 192 with first-order differences, a bidirectional GRU outputs slice and attention+max pooled exam labels, and minimum-KL post-processing enforces the competition's label-consistency rules."
+/>
+
 <Foundation id="recurrent-networks" />
 
 <Deep title="Resizing a sequence of embeddings" kind="math">

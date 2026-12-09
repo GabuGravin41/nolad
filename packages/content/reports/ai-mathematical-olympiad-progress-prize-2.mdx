@@ -248,6 +248,11 @@ The team compared the variants on **Comp-Math-24-25**, a 256-problem benchmark a
 
 The merged model had a higher maj@16 than either parent (69.1 against 66.8 for TIR). Its outputs were on average 3,345 tokens shorter than those of the TIR model, and it made 0.85 code calls per solution against 2.73. Under a fixed time limit, shorter outputs allow more samples per problem.
 
+<Diagram
+  id="aimo2-cot-tir-serving"
+  caption="Training merge and inference serving in the NemoSkills AIMO-2 solution: linearly merging the CoT and TIR fine-tunes (0.3 / 0.7) raises Comp-Math-24-25 maj@16 to 69.1 while shortening solutions by 3,345 tokens, and FP8 quantisation with ReDrafter speculative decoding reaches 554 tokens/s for 12 parallel generations with early stopping and a shared per-problem time buffer."
+/>
+
 ### Inference
 
 **Quantisation.** The model was compiled with TensorRT-LLM. The team measured throughput and accuracy for several numerical formats:

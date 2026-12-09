@@ -231,6 +231,11 @@ After the CNNs were trained, their outputs were computed for every slice of ever
 
 **Sequence model 2** takes the **logits** of all CNNs (six per model per slice), the output of sequence model 1, and the spacing between consecutive slices, and passes them through 1D convolutions and recurrent layers. According to the author, the two sequence models were trained end to end together. During training, sub-sequences were sampled at random from each scan.
 
+<Diagram
+  id="rsna-ich-sequence"
+  caption="Two-stage slice-to-sequence architecture of the RSNA 2019 intracranial haemorrhage winners: 2D CNNs encode windowed and 2.5D head CT slices into embeddings and logits, Sequence Model 1 runs MLP and recurrent layers over concatenated embeddings, and Sequence Model 2 combines CNN logits, Sequence Model 1 outputs, and inter-slice spacing Δz_t through 1D CNN and recurrent layers (0.04383 private log loss)."
+/>
+
 <Foundation id="recurrent-networks" />
 
 <Deep title="Input dimensions of the sequence models" kind="math">

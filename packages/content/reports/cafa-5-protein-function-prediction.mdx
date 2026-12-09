@@ -186,6 +186,11 @@ The final score is the mean of $F_{\max}$ over MF, BP and CC.
 
 Team GOCurator from Shanfeng Zhu's laboratory at Fudan University (Shaojun Wang, Weiqi Zhai, Wei Liu, Tianyang Huang and Huiying Yan) scored 0.61623 on the private leaderboard. The laboratory develops the **NetGO** systems, which ranked at the top of CAFA3 and CAFA4. The team extended NetGO 3.0 with new components.
 
+<Diagram
+  id="cafa5-ontology-ensemble"
+  caption="Left: Gene Ontology DAG true-path propagation from a specific term to all ancestors, where each term is weighted by its information accretion ia(f) = −log₂ P(f | Pa(f)) and parent scores bound child scores. Right: GOCurator combines sequence, predicted 3D structure, interaction network, and literature predictors through a species-aware learning-to-rank model."
+/>
+
 <Pipeline steps={[
   {tag: "Sequence", title: "LR-ESM, BLAST-KNN", detail: "language-model embeddings, homology"},
   {tag: "Network", title: "Net-KNN", detail: "STRING interactions (top 15 species)"},

@@ -13,6 +13,24 @@ import {
   OptiverAuctionFusion,
   OttoTwoStage,
 } from "./applied";
+import {
+  Aimo2Pipeline,
+  AslSqueezeformer,
+  BelkaSmilesStages,
+  Cafa5OntologyEnsemble,
+  CmiSleepDetection,
+  RibonanzaBppmAttention,
+} from "./bioscience";
+import {
+  PandaDenoising,
+  RsnaCspineTwoStage,
+  RsnaIchSequence,
+  RsnaMammoMaxPool,
+  RsnaPeResizeGru,
+  SiimIsicMulticlassRank,
+  UbcOceanChowder,
+  UwMadisonGiFusion,
+} from "./clinical";
 
 /** Figures drawn for Nolad, referenced from MDX by id. */
 const registry: Record<string, () => ReactNode> = {
@@ -28,6 +46,20 @@ const registry: Record<string, () => ReactNode> = {
   "otto-two-stage": OttoTwoStage,
   "optiver-auction-fusion": OptiverAuctionFusion,
   "nfl-multimodal-contact": NflMultimodalContact,
+  "cmi-sleep-detection": CmiSleepDetection,
+  "asl-squeezeformer": AslSqueezeformer,
+  "aimo2-cot-tir-serving": Aimo2Pipeline,
+  "cafa5-ontology-ensemble": Cafa5OntologyEnsemble,
+  "belka-smiles-stages": BelkaSmilesStages,
+  "ribonanza-bppm-attention": RibonanzaBppmAttention,
+  "ubc-ocean-chowder": UbcOceanChowder,
+  "panda-tile-denoising": PandaDenoising,
+  "rsna-cspine-twostage": RsnaCspineTwoStage,
+  "rsna-mammo-maxpool": RsnaMammoMaxPool,
+  "rsna-ich-sequence": RsnaIchSequence,
+  "rsna-pe-resize-gru": RsnaPeResizeGru,
+  "siim-isic-multiclass-rank": SiimIsicMulticlassRank,
+  "uw-madison-gi-fusion": UwMadisonGiFusion,
 };
 
 export const diagramIds = Object.keys(registry);

@@ -210,6 +210,11 @@ The first objective favours global features that are invariant to the augmentati
 
 The label belongs to the slide and not to any individual tile, so the classifier has to combine up to 200 tile embeddings into one prediction. This setting is called multiple-instance learning (MIL). The team used models from Owkin's public HistoSSLscaling repository. In the write-up, **CHOWDER** (Courtiol et al., 2018) performed on par with more complex MIL models such as TransMIL and DTFD-MIL, especially when ensembled, and its predictions can be traced to individual tiles.
 
+<Diagram
+  id="ubc-ocean-chowder"
+  caption="Owkin's UBC-OCEAN pipeline: Otsu HSV tissue detection selects up to 200 magnification-matched tiles per slide, a frozen Phikon ViT-Base computes 768-dimensional embeddings, an ensemble of 65 CHOWDER heads classifies each slide from the 10 highest and 10 lowest tile scores per subtype, and slides with high prediction entropy H(p) are assigned to the unseen 'Other' class."
+/>
+
 <Foundation id="multiple-instance-learning" />
 
 <Deep title="CHOWDER in equations" kind="math">

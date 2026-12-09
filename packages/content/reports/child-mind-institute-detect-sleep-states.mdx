@@ -235,6 +235,11 @@ Every value below 1 is reduced by $1/E$ per epoch, where $E$ is the number of ep
 
 Early in training the wide target provides many positive steps near each event. As the target narrows, the loss increasingly penalises scores away from the event minute, which sharpens the peaks of the output. The authors report the decaying target as the largest single improvement to the first-level model (CV 0.7510 to 0.7699).
 
+<Diagram
+  id="cmi-sleep-detection"
+  caption="Left: the decaying soft target starts as a staircase from 1.0 within ±1 minute to 0.1 at ±30 minutes and decreases by 1/E per epoch until only the ±1 minute core remains positive. Right: the two-level pipeline and greedy expected-AP selection with tolerance discounting that raised the private score from 0.829 to 0.852."
+/>
+
 <Foundation id="soft-labels" />
 
 ### Non-wear periods

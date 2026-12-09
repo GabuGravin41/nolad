@@ -185,6 +185,11 @@ fam_taro replaced the single threshold with thresholds per grade and per centre,
 
 The Radboud thresholds are smaller, so more Radboud slides are removed at a given residual.
 
+<Diagram
+  id="panda-tile-denoising"
+  caption="Top: end-to-end tile pooling encodes the 64 tissue-densest 256 × 256 tiles of a biopsy with a shared CNN and pools them into one slide-level ISUP grade. Bottom: duplicate-aware 5-fold cross-validation (image-hash similarity > 0.90) enables honest out-of-fold residual filtering with centre- and grade-specific thresholds before retraining EfficientNet-B0 and B1 (0.940 private QWK)."
+/>
+
 <Deep title="Effect of label noise on a regression model, and what the residual filter removes" kind="math">
 
 Let $x$ be a slide, $y \in \{0, \dots, 5\}$ its true grade and $\tilde y = y + \varepsilon$ its training label, where $\varepsilon$ is the annotator's error. For a squared-error loss, the function that minimises the expected loss over the data distribution is the conditional mean of the label:
