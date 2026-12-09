@@ -1,8 +1,36 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark" | "system";
+
+const listeners = new Set<() => void>();
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === "nolad-theme") cb();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(cb);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getThemeSnapshot(): Theme {
+  try {
+    const saved = localStorage.getItem("nolad-theme");
+    if (saved === "light" || saved === "dark" || saved === "system") return saved;
+  } catch {
+    /* storage unavailable */
+  }
+  return "system";
+}
+
+function getServerSnapshot(): Theme {
+  return "system";
+}
 
 function apply(theme: Theme) {
   const root = document.documentElement;
@@ -11,26 +39,17 @@ function apply(theme: Theme) {
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("system");
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("nolad-theme") as Theme | null;
-      if (saved) setTheme(saved);
-    } catch {
-      /* storage unavailable */
-    }
-  }, []);
+  const theme = useSyncExternalStore(subscribe, getThemeSnapshot, getServerSnapshot);
 
   function cycle() {
     const next: Theme = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
-    setTheme(next);
     apply(next);
     try {
       localStorage.setItem("nolad-theme", next);
     } catch {
       /* storage unavailable */
     }
+    for (const cb of listeners) cb();
   }
 
   const label = theme === "system" ? "Auto" : theme === "light" ? "Light" : "Dark";

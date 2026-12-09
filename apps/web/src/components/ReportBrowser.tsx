@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { ScoreDots } from "./ScoreDots";
 
 export interface BrowserReport {
@@ -37,6 +37,57 @@ interface Filters {
 
 const initial: Filters = { q: "", domain: "all", data: "all", task: "all", technique: "all", minDeploy: 1, sort: "priority" };
 
+const searchListeners = new Set<() => void>();
+
+function subscribeSearch(cb: () => void) {
+  searchListeners.add(cb);
+  window.addEventListener("popstate", cb);
+  return () => {
+    searchListeners.delete(cb);
+    window.removeEventListener("popstate", cb);
+  };
+}
+
+function getSearchSnapshot() {
+  return window.location.search;
+}
+
+function getServerSearchSnapshot() {
+  return "";
+}
+
+function parseFilters(search: string): Filters {
+  if (!search) return initial;
+  const p = new URLSearchParams(search);
+  const sort = p.get("sort");
+  const validSort: Sort =
+    sort === "priority" || sort === "year" || sort === "deployability" || sort === "title" ? sort : initial.sort;
+  const deploy = Number(p.get("deploy"));
+  return {
+    q: p.get("q") ?? initial.q,
+    domain: p.get("domain") ?? initial.domain,
+    data: p.get("data") ?? initial.data,
+    task: p.get("task") ?? initial.task,
+    technique: p.get("technique") ?? initial.technique,
+    minDeploy: Number.isFinite(deploy) && deploy >= 1 && deploy <= 5 ? deploy : initial.minDeploy,
+    sort: validSort,
+  };
+}
+
+function writeFilters(next: Filters) {
+  const p = new URLSearchParams();
+  if (next.q) p.set("q", next.q);
+  if (next.domain !== "all") p.set("domain", next.domain);
+  if (next.data !== "all") p.set("data", next.data);
+  if (next.task !== "all") p.set("task", next.task);
+  if (next.technique !== "all") p.set("technique", next.technique);
+  if (next.minDeploy > 1) p.set("deploy", String(next.minDeploy));
+  if (next.sort !== "priority") p.set("sort", next.sort);
+  const qs = p.toString();
+  window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+  for (const cb of searchListeners) cb();
+}
+
 /** Options that occur in at least one report, with counts, ordered by name. */
 function optionsFor(reports: BrowserReport[], pick: (r: BrowserReport) => string[], names: Names) {
   const counts = new Map<string, number>();
@@ -59,35 +110,11 @@ export function ReportBrowser({
   taskTypeNames: Names;
   techniqueNames: Names;
 }) {
-  const [f, setF] = useState<Filters>(initial);
-  const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((prev) => ({ ...prev, [k]: v }));
-
   // Filters are mirrored in the URL so a filtered view can be shared.
-  useEffect(() => {
-    const p = new URLSearchParams(window.location.search);
-    setF((prev) => ({
-      ...prev,
-      q: p.get("q") ?? prev.q,
-      domain: p.get("domain") ?? prev.domain,
-      data: p.get("data") ?? prev.data,
-      task: p.get("task") ?? prev.task,
-      technique: p.get("technique") ?? prev.technique,
-      minDeploy: Number(p.get("deploy") ?? prev.minDeploy),
-      sort: (p.get("sort") as Sort) ?? prev.sort,
-    }));
-  }, []);
-  useEffect(() => {
-    const p = new URLSearchParams();
-    if (f.q) p.set("q", f.q);
-    if (f.domain !== "all") p.set("domain", f.domain);
-    if (f.data !== "all") p.set("data", f.data);
-    if (f.task !== "all") p.set("task", f.task);
-    if (f.technique !== "all") p.set("technique", f.technique);
-    if (f.minDeploy > 1) p.set("deploy", String(f.minDeploy));
-    if (f.sort !== "priority") p.set("sort", f.sort);
-    const qs = p.toString();
-    window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
-  }, [f]);
+  const search = useSyncExternalStore(subscribeSearch, getSearchSnapshot, getServerSearchSnapshot);
+  const f = useMemo(() => parseFilters(search), [search]);
+  const setF = (next: Filters) => writeFilters(next);
+  const set = <K extends keyof Filters>(k: K, v: Filters[K]) => writeFilters({ ...f, [k]: v });
 
   const domainOpts = useMemo(() => optionsFor(reports, (r) => [r.domain], domainNames), [reports, domainNames]);
   const dataOpts = useMemo(() => optionsFor(reports, (r) => r.dataTypes, dataTypeNames), [reports, dataTypeNames]);
