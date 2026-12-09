@@ -69,6 +69,8 @@ related:
   - rsna-intracranial-aneurysm-detection
   - vesuvius-challenge-ink-detection
   - stanford-ribonanza-rna-folding
+  - biohub-cell-tracking-during-development
+  - icecube-neutrinos-in-deep-ice
 papers:
   - { label: "CZII cryoET data portal", url: "https://cryoetdataportal.czscience.com" }
   - { label: "Zhou, Wang and Krähenbühl (2019). Objects as points (CenterNet).", url: "https://arxiv.org/abs/1904.07850" }
@@ -77,12 +79,22 @@ dataLinks:
   - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/data" }
   - { label: "Pretrained detection models (Kaggle dataset)", url: "https://www.kaggle.com/datasets/bloodaxe/cryoet-detection-models" }
 priority: 6
-updated: "2026-09-29"
+updated: "2026-12-09"
 ---
 
 ## Scientific background
 
 Many cellular processes are carried out by **protein complexes**, assemblies of several protein chains: ribosomes synthesise proteins, and ferritin stores iron, for example. The number, position and arrangement of these complexes inside a cell are informative about how the cell functions. **Cryo-electron tomography (cryo-ET)** images them in their native environment in three dimensions, at a resolution at which individual complexes are visible.
+
+<MediaFigure
+  src="/images/reports/cryoet-tomogram.webp"
+  alt="Cryo-electron tomography slices and 3D segmentation of Synechococcus cellular architecture showing noisy low-dose electron density and macromolecular structures"
+  caption="Reference cryo-electron tomography slices and 3D structural segmentation of a Synechococcus cell. Low electron dose preserves vitrified macromolecules at nanometre scale at the cost of heavy shot noise and missing-wedge distortion."
+  credit="Huokko et al."
+  license="CC BY 4.0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Cryo-electron_tomography_of_Synechococcus.webp"
+  maxWidth={440}
+/>
 
 <Deep title="How cryo-electron tomography works" kind="domain">
 

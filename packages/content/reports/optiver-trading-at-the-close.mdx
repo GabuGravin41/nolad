@@ -1,0 +1,197 @@
+---
+slug: optiver-trading-at-the-close
+title: "Optiver Trading at the Close (2023)"
+shortTitle: Optiver Trading at the Close
+kaggleSlug: optiver-trading-at-the-close
+kaggleUrl: https://www.kaggle.com/competitions/optiver-trading-at-the-close
+year: 2023
+dates: { start: "2023-09-20", end: "2023-12-20" }
+host: Optiver
+domain: finance-economics
+dataTypes: [time-series, tabular]
+taskTypes: [forecasting, regression]
+field: Quantitative market microstructure
+modality: [order-book snapshots, closing-auction imbalance feeds]
+tasks: [short-horizon return forecasting, online time-series regression]
+techniques:
+  - tabular-learning
+  - gradient-boosting
+  - sequence-models
+  - transformers
+  - ensembling
+  - online-learning
+  - threshold-tuning
+  - leaderboard-discipline
+metric:
+  name: Mean Absolute Error (MAE)
+  summary: "Mean absolute error in basis points between predicted and realised 60-second-ahead relative price movement of each stock against a synthetic NASDAQ index."
+constraints: { runtime: "9 h", hardware: "1 × NVIDIA P100 or 2 × T4 (Kaggle)", internet: false, other: "Prospective live market evaluation phase in 2024 served sequentially through an API that reveals prior-day realised targets." }
+summary: "The competition asked participants to forecast 60-second-ahead price movements of 200 NASDAQ stocks relative to a synthetic index during the final ten minutes of the daily closing auction, evaluated live on future trading days in 2024. The winning solution combines three orthogonal model families—CatBoost on 300 order-book features, a 4-layer GRU across the 55 ten-second auction buckets, and a 4-layer Transformer across the 200 stocks—with index-weighted zero-centering and periodic online retraining every 12 trading days. On the live private leaderboard, the ensemble achieved 5.4030 MAE compared to 5.4438 without online retraining."
+winningIdea: "Combining three orthogonal views of the same panel—tabular gradient boosting, recurrent sequence modelling over time (55 auction buckets), and cross-sectional Transformer attention over all 200 stocks simultaneously—then centering predictions by the synthetic index weights and retraining online every 12 trading days drove down live-market MAE by 0.0408 basis points."
+solutions:
+  - rank: 1
+    team: hyd
+    members: [{ name: "hyd", handle: "hydantess" }]
+    writeup: https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/hyd-1st-place-solution
+deployability:
+  score: 4
+  verdict: "The model family (CatBoost + compact 4-layer GRU + 4-layer Transformer over 200 stocks) runs sequentially within sub-second per-bucket latency and was evaluated prospectively on live 2024 market data. Practical trading deployment still requires execution-cost, market-impact and latency engineering beyond point MAE forecasting."
+  inference: "Sequential live-API execution across all 200 stocks at each 10-second auction bucket fits well within Kaggle's 9-hour runtime budget even when including 4 to 5 full online retraining cycles."
+  models: "Weighted blend of CatBoost (0.5), a 4-layer GRU over 55 time steps (0.3), and a 4-layer Transformer over 200 stocks with a zero-mean output layer (0.2)."
+  training: "Periodic online retraining inside the Kaggle inference notebook (every 12 trading days) using a day-by-day HDF5 loader to remain within RAM limits."
+  externalData: "None. Strictly competition order-book and closing-auction imbalance feeds."
+  licences:
+    code: "Solution architecture, feature logic and post-processing documented in the public Kaggle write-up."
+    data: "Optiver / NASDAQ competition dataset (non-commercial Kaggle competition licence)."
+    weights: "Retrained online from scratch inside the submission pipeline; no external weights needed."
+  risks:
+    - "Minimising MAE of a 60-second mid-price movement does not account for bid–ask spread, queue priority, exchange fees or market impact from executing against the predicted move."
+    - "Closing-auction liquidity regimes shift across macroeconomic cycles, index-rebalance dates (such as Russell reconstitution or quarterly witching), and earnings seasons; the 0.0408 MAE gain from online retraining demonstrates how rapidly static market models go stale."
+    - "Weighted-mean zero-centering relies on knowing or closely approximating the constituent weights of the synthetic index; weights must be tracked whenever index composition changes."
+related:
+  - otto-recommender-system
+  - leap-atmospheric-physics-ai-climsim
+  - child-mind-institute-detect-sleep-states
+dataLinks:
+  - { label: "Kaggle competition data", url: "https://www.kaggle.com/competitions/optiver-trading-at-the-close/data" }
+papers: []
+priority: 31
+status: complete
+updated: "2026-12-09"
+---
+
+## Problem and market-microstructure context
+
+On major equities exchanges such as NASDAQ, a disproportionate share of daily trading volume executes in a single event at 16:00 Eastern Time: the **closing cross (closing auction)**. Passive index funds, ETFs, and institutional benchmarks settle at the official closing price, so orders accumulate in a dedicated closing book alongside the continuous limit order book during the final ten minutes of the trading day (15:50 to 16:00).
+
+Starting at 15:50 (`seconds_in_bucket = 0`), NASDAQ publishes **Net Order Imbalance Indicator (NOII)** snapshots every 10 seconds across 55 time buckets (`0, 10, 20, ..., 540` seconds). Each snapshot reports both the continuous limit order book (`bid_price`, `ask_price`, `bid_size`, `ask_size`, `wap`) and the auction book (`imbalance_size`, `imbalance_buy_sell_flag`, `reference_price`, `matched_size`, `far_price`, `near_price`). Two regulatory cutoffs alter market dynamics inside this ten-minute window:
+
+- **15:50–15:55 (`seconds_in_bucket < 300`):** Market-on-Close (MOC) and Limit-on-Close (LOC) orders may still be entered or cancelled freely; indicative `far_price` and `near_price` are not yet published.
+- **15:55–15:58 (`300 <= seconds_in_bucket < 480`):** regular MOC/LOC cutoff passes, indicative clearing prices (`near_price`, `far_price`) appear, and only offsetting imbalance orders are permitted.
+- **15:58–16:00 (`seconds_in_bucket >= 480`):** final two-minute lock-in period where liquidity providers absorb remaining imbalances to keep closing prices orderly.
+
+Optiver hosted this competition—with a prospective **live market evaluation phase in 2024** where submissions ran on unseen future trading days—to forecast 60-second-ahead relative returns of 200 NASDAQ stocks during those final ten minutes.
+
+## Target definition and metric
+
+For stock $i$ at trading day $d$ and bucket $t$, the competition target is the 60-second forward weighted-average-price (WAP) return of stock $i$ minus the 60-second forward return of a synthetic weighted NASDAQ index built from the same 200 stocks, expressed in **basis points** ($1\text{ bp} = 0.01\%$):
+
+$$
+y_{i, t} = \left(\frac{\mathrm{WAP}_{i,\, t+60}}{\mathrm{WAP}_{i,\, t}} - \frac{\mathrm{Index}_{t+60}}{\mathrm{Index}_{t}}\right) \times 10{,}000.
+$$
+
+Submissions were scored by **Mean Absolute Error (MAE)**:
+
+$$
+\mathrm{MAE} = \frac{1}{N} \sum_{n=1}^{N} |y_n - \hat{y}_n|.
+$$
+
+<Deep title="Structural zero-mean constraint of the synthetic index target" kind="math">
+
+Let $w_i > 0$ be the fixed constituent weight of stock $i$ in the synthetic index ($\sum_{i=1}^{200} w_i = 1$), so that the index's 60-second return is approximately the weighted average of the 200 constituent stock returns:
+
+$$
+R_{\mathrm{Index}, t} = \sum_{i=1}^{200} w_i\, R_{i, t}.
+$$
+
+Taking the weighted average of the true targets $y_{i, t} = (R_{i, t} - R_{\mathrm{Index}, t}) \times 10^4$ across all 200 stocks at a single bucket $t$ yields
+
+$$
+\sum_{i=1}^{200} w_i\, y_{i, t} = 10^4 \left(\sum_{i=1}^{200} w_i\, R_{i, t} - R_{\mathrm{Index}, t} \sum_{i=1}^{200} w_i\right) = 0.
+$$
+
+Any model that predicts each stock independently—such as a row-wise gradient-boosted tree or per-stock GRU—violates this cross-sectional conservation law whenever broad market drift shifts its predictions slightly upward or downward. Subtracting the index-weighted mean $\bar{\hat{y}}_t = (\sum_i w_i \hat{y}_{i, t}) / (\sum_i w_i)$ (or building a zero-mean output layer directly into a cross-stock Transformer) removes market-wide bias in every single bucket and directly lowers MAE.
+
+</Deep>
+
+## Winning solution (`hyd`, 1st place)
+
+The winning solution by `hyd` (`hydantess`) achieved **`5.4030` MAE** on the live 2024 private leaderboard by combining careful microstructure feature engineering with three architectures that operate along orthogonal axes of the `(day, 55 buckets, 200 stocks)` tensor, plus periodic online retraining as the live API revealed prior-day targets.
+
+<Diagram
+  id="optiver-auction-fusion"
+  caption="Architecture of hyd's 1st-place Optiver solution: 300 order-book features split across the three NASDAQ auction regimes feed CatBoost (row-wise), a 4-layer GRU (temporal axis across 55 buckets), and a 4-layer Transformer (cross-sectional axis across 200 stocks), followed by index-weighted zero-centering and 12-day online retraining."
+/>
+
+### 1. Microstructure feature engineering (300 selected features)
+
+From a larger candidate pool of price, volume, and imbalance interactions, `hyd` selected the top **300 features** using CatBoost feature importance. Key domain-specific families included:
+
+- **Pairwise and triplet price imbalance ratios:** normalised spread ratios $(p_a - p_b)/(p_a + p_b)$ and triplet position ratios $\frac{\max(a,b,c) - \mathrm{mid}(a,b,c)}{\mathrm{mid}(a,b,c) - \min(a,b,c)}$ across `bid_price`, `ask_price`, `reference_price`, `wap`, `near_price`, and `far_price`.
+- **Auction-regime-aware trajectory features:** explicitly partitioning the 10-minute auction into `seconds_in_bucket_group` (`< 300`, `300..470`, `>= 480`) to compute each stock's ratio to its first value inside the current regime and its expanding mean within the day. Because `near_price` and `far_price` activate at 300 s and lock-in tightens at 480 s, resetting reference statistics at those regime boundaries captures institutional order-flow shifts cleanly.
+- **Cross-stock ordinal rank per bucket:** ranking every stock's liquidity, spread, and imbalance relative to the other 199 stocks at the same timestamp (`date_id`, `seconds_in_bucket`), directly exposing relative winners and laggards against the index.
+
+```python title="Feature engineering pattern (hyd 1st-place write-up, Polars)"
+# Partition the 10-minute closing auction into its three regulatory regimes
+# and compute per-day, per-stock, per-regime first-value ratios and expanding means.
+df = df.with_columns(
+    pl.when(pl.col("seconds_in_bucket") < 300).then(0)
+      .when(pl.col("seconds_in_bucket") < 480).then(1)
+      .otherwise(2)
+      .alias("seconds_in_bucket_group")
+)
+```
+
+<Source href="https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/hyd-1st-place-solution">
+  hyd — 1st place solution write-up (feature grouping and Polars pipeline)
+</Source>
+
+### 2. Three orthogonal model families
+
+Rather than ensembling ten near-identical tree models, `hyd` combined three genuinely different inductive biases trained with **L1 (MAE) loss**:
+
+1. **CatBoost (ensemble weight `0.5`):** operates row-wise over the 300 engineered features, capturing sharp non-linear thresholds and missing-value splits (such as absent `near_price` before 300 s). **CV `5.8240` / Private LB `5.4165`.**
+2. **4-layer GRU over time (ensemble weight `0.3`):** reshapes each `(day, stock)` into a sequence tensor of shape `(batch, 55 time steps, 300 features)` so the recurrent state tracks continuous order-book pressure buildup across the 10-minute auction. **CV `5.8481` / Private LB `5.4259`.**
+3. **4-layer Transformer over stocks (ensemble weight `0.2`):** reshapes each `(day, bucket)` into a cross-sectional set tensor of shape `(batch, 200 stocks, 300 features)` with a **zero-mean output layer**, allowing all 200 stocks to attend directly to each other's imbalances and automatically internalise index-relative dynamics. **CV `5.8619` / Private LB `5.4296`.**
+
+Although CatBoost was the strongest single model, blending just the two neural networks (`GRU + Transformer`) already beat CatBoost alone (`5.8220` CV / `5.4109` Private LB), and combining all three (`0.5 CatBoost + 0.3 GRU + 0.2 Transformer`) dropped private MAE to **`5.4030`**.
+
+### 3. Index-weighted zero-centering post-processing
+
+At inference time, `hyd` enforced the synthetic index conservation law at every `(date_id, seconds_in_bucket)` slice by subtracting the constituent-weighted mean prediction across the active stocks:
+
+```python title="Index-weighted zero-centering post-processing (hyd 1st-place write-up)"
+# Remove index-wide drift at each (date_id, seconds_in_bucket) slice
+# using the 200 constituent weights w_i of the synthetic NASDAQ index.
+weighted_mean = np.sum(preds * stock_weights) / np.sum(stock_weights)
+preds_centered = preds - weighted_mean
+```
+
+<Source href="https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/hyd-1st-place-solution">
+  hyd — 1st place solution write-up (weighted-mean zero-centering)
+</Source>
+
+### 4. Periodic online retraining (every 12 trading days)
+
+The decisive factor on the multi-month prospective live evaluation was **online learning**. As the sequential evaluation API stepped forward day by day through 2024, it supplied the previous trading day's realised `revealed_targets`. Financial microstructure drifts continuously—volatility regimes expand and contract, stock betas shift, and auction participation evolves.
+
+To retrain inside Kaggle's strict memory and 9-hour runtime budget without running out of RAM, `hyd` wrote each incoming day's features and revealed targets into a **day-by-day HDF5 store** and triggered full model retraining **every 12 trading days** (4 to 5 online retraining cycles across the live evaluation window). The controlled live-leaderboard comparison quantifies how much non-stationarity mattered:
+
+<Bars
+  data={[
+    ["Full ensemble, NO online retraining (static 2023 weights)", 5.4438],
+    ["4-layer Transformer alone (with online retraining)", 5.4296],
+    ["4-layer GRU alone (with online retraining)", 5.4259],
+    ["CatBoost alone (with online retraining)", 5.4165],
+    ["Full ensemble, 1× online retrain only", 5.4157],
+    ["GRU + Transformer neural blend (with online retraining)", 5.4109],
+    ["Full ensemble (0.5 CB + 0.3 GRU + 0.2 TF, 4–5× online retrain)", 5.403]
+  ]}
+  domain={[5.39, 5.45]}
+  highlight={6}
+  caption="Prospective live private-leaderboard MAE in basis points (lower is better). Periodic online retraining every 12 trading days improved MAE by 0.0408 bp—more than three times the gain from ensembling the three model families (source: hyd 1st-place write-up)."
+/>
+
+<Callout kind="key" title="Why online retraining beat model complexity">
+
+In non-stationary financial time series, keeping training data fresh delivered `−0.0408` MAE (`5.4438 → 5.4030`), whereas adding both neural architectures to CatBoost delivered `−0.0135` MAE (`5.4165 → 5.4030`). Even a single mid-horizon retrain (`5.4157`) captured roughly two-thirds of the online-learning gain.
+
+</Callout>
+
+## Deployability assessment
+
+Unlike static backtests vulnerable to look-ahead leakage, Optiver's live-market evaluation tested every submission sequentially on real future NASDAQ trading days in 2024. The winning pipeline is compact, deterministic, and operationally well structured:
+
+- **Latency:** once features are computed in Polars for the 200-stock slice at each 10-second NOII tick, forward inference through CatBoost, a 4-layer GRU, and a 4-layer Transformer completes in tens of milliseconds—well inside a 10-second auction cadence.
+- **Maintenance:** the day-by-day HDF5 append and scheduled 12-day retraining loop mirrors how production quantitative desks manage rolling-window recalibration without blowing memory budgets.
+- **Gap to live trading:** a 60-second mid-price MAE forecast is an alpha signal, not an execution strategy. Live deployment requires translating expected basis-point moves into position sizing net of exchange fees, bid–ask spread crossing, adverse selection, and inventory risk limits.

@@ -43,6 +43,8 @@ export const techniques: Technique[] = [
   { id: "hierarchical-labels", name: "Hierarchical label spaces", group: "task", description: "Labels live in a graph (for example, Gene Ontology); predicting a term implies predicting its ancestors." },
   { id: "tabular-learning", name: "Tabular learning", group: "task", description: "Rows of engineered features, usually modelled with gradient-boosted trees." },
   { id: "mathematical-reasoning", name: "Mathematical reasoning with LLMs", group: "task", description: "Generate a chain of reasoning, optionally executing code, and return a final answer." },
+  { id: "retrieval-and-ranking", name: "Two-stage retrieval and re-ranking", group: "task", description: "Generate a compact candidate set from a large catalogue with fast retrievers, then order those candidates with a higher-capacity ranker." },
+  { id: "physics-emulation", name: "Physical simulation emulation", group: "task", description: "Train a neural surrogate to approximate expensive physical simulations across spatial grids or atmospheric columns." },
 
   // Representations
   { id: "ct-windowing", name: "CT windowing", group: "representation", description: "Map Hounsfield units to display intensities with a centre and width chosen for the tissue of interest; several windows become image channels." },
@@ -60,12 +62,13 @@ export const techniques: Technique[] = [
   { id: "unet", name: "U-Net and encoder-decoders", group: "architecture", description: "An encoder that downsamples, a decoder that upsamples, and skip connections that carry detail across." },
   { id: "nnu-net", name: "nnU-Net", group: "architecture", description: "A self-configuring U-Net framework that sets preprocessing, patch size and training schedule from dataset properties." },
   { id: "vision-transformers", name: "Vision transformers", group: "architecture", description: "Attention-based image models (ViT, SegFormer, CoaT, MaxViT, EVA)." },
+  { id: "3d-video-cnns", name: "3D video CNNs", group: "architecture", description: "Spatiotemporal 3D convolutional backbones (such as ResNet-CSN) that read short multi-frame video crops directly." },
   { id: "sequence-models", name: "Sequence models over slices or frames", group: "architecture", description: "LSTM, GRU or transformer layers that read a sequence of per-slice or per-frame embeddings." },
   { id: "transformers", name: "Transformer encoders and decoders", group: "architecture", description: "Self-attention stacks for sequences, with positional schemes (RoPE, ALiBi, dynamic bias) that decide length generalisation." },
-  { id: "conformers", name: "Conformer and Squeezeformer", group: "architecture", description: "Blocks that interleave self-attention with convolution, developed for speech and reused for sequences of landmarks and nucleotides." },
+  { id: "conformers", name: "Conformer and Squeezeformer", group: "architecture", description: "Blocks that interleave self-attention with convolution, developed for speech and reused for sequences of landmarks, nucleotides and atmospheric columns." },
   { id: "gradient-boosting", name: "Gradient-boosted trees", group: "architecture", description: "LightGBM, XGBoost, CatBoost and GPU multi-output boosting." },
-  { id: "graph-networks", name: "Graph neural networks", group: "architecture", description: "Message passing over a graph such as an ontology." },
-  { id: "large-language-models", name: "Large language models", group: "architecture", description: "Decoder-only transformers fine-tuned for reasoning." },
+  { id: "graph-networks", name: "Graph neural networks", group: "architecture", description: "Message passing over a graph such as a sensor point cloud or an ontology." },
+  { id: "large-language-models", name: "Large language models", group: "architecture", description: "Decoder-only transformers fine-tuned for reasoning, retrieval or re-ranking." },
 
   // Training
   { id: "pseudo-labelling", name: "Pseudo-labelling", group: "training", description: "Label unlabelled or test data with a trained model, then train on those labels." },
@@ -77,6 +80,7 @@ export const techniques: Technique[] = [
   { id: "mixing-augmentation", name: "Mixup and CutMix", group: "training", description: "Blend two samples and their labels to regularise." },
   { id: "domain-augmentation", name: "Domain-specific augmentation", group: "training", description: "Augmentations derived from how the data is produced: stain variation, finger dropout, left-right swaps with label swaps." },
   { id: "self-supervised-pretraining", name: "Self-supervised and foundation-model pretraining", group: "training", description: "Learn representations without labels (masked modelling, iBOT) before supervised training." },
+  { id: "synthetic-data-generation", name: "Synthetic data generation", group: "training", description: "Generate curated synthetic examples and reasoning traces with frontier models or simulators to expand scarce training sets." },
   { id: "external-data", name: "External data", group: "training", description: "Public datasets beyond the competition release." },
   { id: "weight-averaging", name: "EMA and SWA", group: "training", description: "Average weights over training to reach flatter, better-calibrated solutions." },
   { id: "llm-fine-tuning", name: "LLM fine-tuning and merging", group: "training", description: "Supervised fine-tuning on generated solutions and linear merging of checkpoints." },
@@ -86,10 +90,11 @@ export const techniques: Technique[] = [
   { id: "tta", name: "Test-time augmentation", group: "inference", description: "Predict on transformed copies of the input and average." },
   { id: "threshold-tuning", name: "Threshold and post-processing", group: "inference", description: "Choose decision thresholds, remove small components, enforce label consistency." },
   { id: "coarse-to-fine", name: "Coarse-to-fine inference", group: "inference", description: "A cheap model finds a region; an expensive model runs only there." },
-  { id: "model-compression", name: "Quantisation and export", group: "inference", description: "FP16/INT8/FP8, TensorRT, OpenVINO, TFLite: making the model fit the hardware budget." },
+  { id: "model-compression", name: "Quantisation and export", group: "inference", description: "FP16/INT8/FP8, AWQ, TensorRT, OpenVINO, TFLite: making the model fit the hardware budget." },
+  { id: "online-learning", name: "Online retraining", group: "inference", description: "Update or retrain models periodically during sequential evaluation as recent ground-truth targets become available." },
 
   // Validation
-  { id: "grouped-cv", name: "Grouped cross-validation", group: "validation", description: "Split by patient, signer, experiment or building block so the same subject never appears on both sides." },
+  { id: "grouped-cv", name: "Grouped cross-validation", group: "validation", description: "Split by patient, signer, video, experiment or building block so the same subject never appears on both sides." },
   { id: "leaderboard-discipline", name: "Leaderboard discipline", group: "validation", description: "Techniques for not overfitting a small public test set: paired tests across seeds, reduced degrees of freedom, zeroing leaked rows." },
 ];
 

@@ -1,0 +1,51 @@
+---
+id: directional-statistics-vmf
+title: "Directional statistics and the von Mises–Fisher loss"
+kind: math
+summary: "Converts spherical angles into 3D unit vectors to avoid coordinate discontinuities, defines the geodesic opening angle error on the sphere, and derives the von Mises–Fisher log-likelihood loss."
+---
+
+### Why unit vectors replace spherical angles
+
+A direction in three-dimensional space is often reported as an azimuth $\phi \in [0, 2\pi)$ and a zenith $\theta \in [0, \pi]$. Training a neural network to regress $(\phi, \theta)$ directly with MSE or MAE suffers from two geometric artefacts:
+
+1. **Wrap-around discontinuity:** $\phi = 0.01$ and $\phi = 2\pi - 0.01$ point in nearly the same direction, yet their Euclidean difference is nearly $2\pi$.
+2. **Polar singularity:** near the poles ($\theta \approx 0$ or $\theta \approx \pi$), any change in azimuth $\phi$ barely moves the direction vector, distorting gradients.
+
+Both problems vanish when the target is represented as a unit vector $\mathbf{u} \in S^2 \subset \mathbb{R}^3$:
+
+$$
+\mathbf{u} = (\sin\theta\cos\phi,\; \sin\theta\sin\phi,\; \cos\theta), \qquad \|\mathbf{u}\|_2 = 1.
+$$
+
+The network predicts an unconstrained vector $\mathbf{v} \in \mathbb{R}^3$, which is normalised to $\hat{\mathbf{u}} = \mathbf{v} / \|\mathbf{v}\|_2$ for direction while its norm $\kappa = \|\mathbf{v}\|_2$ can encode prediction confidence.
+
+### Opening-angle error
+
+The true geodesic distance on the unit sphere between predicted direction $\hat{\mathbf{u}}$ and ground truth $\mathbf{u}$ is the opening angle
+
+$$
+\Delta\psi = \arccos\!\left(\mathrm{clip}(\hat{\mathbf{u}} \cdot \mathbf{u},\, -1 + \varepsilon,\, 1 - \varepsilon)\right) \in [0, \pi].
+$$
+
+Clipping away from $\pm 1$ is required during backpropagation because the derivative $\frac{d}{dz}\arccos(z) = -1/\sqrt{1 - z^2}$ diverges as $z \to \pm 1$.
+
+<Deep title="The 3D von Mises–Fisher distribution and loss" kind="math">
+
+The von Mises–Fisher (vMF) distribution is the natural analogue of an isotropic Gaussian on the unit sphere $S^{d-1}$. For $d = 3$, a direction $\mathbf{u} \in S^2$ with mean direction $\boldsymbol{\mu} \in S^2$ and concentration parameter $\kappa \ge 0$ has probability density
+
+$$
+p(\mathbf{u} \mid \boldsymbol{\mu}, \kappa) = C_3(\kappa)\,\exp(\kappa\,\boldsymbol{\mu} \cdot \mathbf{u}), \qquad C_3(\kappa) = \frac{\kappa}{4\pi \sinh\kappa}.
+$$
+
+When $\kappa = 0$, the distribution is uniform over the sphere (maximum uncertainty); as $\kappa \to \infty$, it concentrates sharply around $\boldsymbol{\mu}$ with angular variance scaling as $1/\kappa$. Parameterising $\mathbf{v} = \kappa\,\boldsymbol{\mu} \in \mathbb{R}^3$ so that $\kappa = \|\mathbf{v}\|_2$ and $\boldsymbol{\mu} = \mathbf{v}/\kappa$, the negative log-likelihood (up to an additive constant $\ln 4\pi$) is
+
+$$
+\mathcal{L}_{\mathrm{vMF}}(\mathbf{v}, \mathbf{u}) = -\mathbf{v} \cdot \mathbf{u} + \ln\frac{\sinh\kappa}{\kappa} = -\kappa\cos(\Delta\psi) + \ln\frac{\sinh\kappa}{\kappa}.
+$$
+
+For numerically stable training, $\ln(\sinh\kappa / \kappa) = \kappa + \ln\frac{1 - e^{-2\kappa}}{2\kappa}$, avoiding overflow at large $\kappa$.
+
+Because $\mathcal{L}_{\mathrm{vMF}}$ lets the model shrink $\kappa$ on ambiguous low-energy events (such as noisy cascades), gradients are automatically down-weighted on uninformative samples rather than forcing the network to overfit noise. Adding a direct angular term $-\Delta\psi$ or $\Delta\psi$ alongside $\mathcal{L}_{\mathrm{vMF}}$ aligns training even more tightly with mean opening-angle evaluation.
+
+</Deep>

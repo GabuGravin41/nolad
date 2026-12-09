@@ -1,0 +1,177 @@
+---
+slug: icecube-neutrinos-in-deep-ice
+title: "IceCube Neutrinos in Deep Ice (2023)"
+shortTitle: IceCube Neutrinos
+kaggleSlug: icecube-neutrinos-in-deep-ice
+kaggleUrl: https://www.kaggle.com/competitions/icecube-neutrinos-in-deep-ice
+year: 2023
+dates: { start: "2023-01-19", end: "2023-04-19" }
+host: IceCube Neutrino Observatory (University of Wisconsin–Madison and collaboration)
+domain: physical-sciences
+dataTypes: [time-series, networks]
+taskTypes: [regression]
+field: Astroparticle physics
+modality: [3D photomultiplier pulse point clouds]
+tasks: [3D directional reconstruction]
+techniques:
+  - graph-networks
+  - transformers
+  - pair-features
+  - auxiliary-losses
+  - ensembling
+  - model-compression
+metric:
+  name: Mean angular error (radians)
+  summary: "Mean geodesic opening angle (in radians) between the predicted 3D unit direction vector and the true incoming neutrino direction across all test events."
+constraints: { runtime: "9 h", hardware: "1 × NVIDIA P100 or 2 × T4 (Kaggle)", internet: false, other: "138 million simulated training events across 660 parquet batches (~100 GB)." }
+summary: "The competition asked participants to reconstruct the incoming 3D direction of astrophysical neutrinos from sparse Cherenkov light pulses recorded by 5,160 optical sensors buried deep in Antarctic ice. The winning solution interleaves static k-NN EdgeConv graph blocks with Transformer self-attention under a combined von Mises–Fisher and opening-angle loss, while the second-place solution injects Fourier encodings and relativistic Minkowski spacetime intervals into attention biases. Both reached 0.960 radians mean angular error on the private leaderboard, improving substantially on IceCube's DynEdge GNN baseline (0.985 rad), and the top three solutions were published in the European Physical Journal C."
+winningIdea: "Combining local geometric EdgeConv message passing (or Fourier-encoded pulse coordinates with relativistic Minkowski spacetime attention bias) with global Transformer attention and von Mises–Fisher directional losses reconstructed both long muon tracks and spherical cascades more accurately than pure graph baselines while running fast enough for real-time South Pole triggering."
+solutions:
+  - rank: 1
+    team: Takuya Ito
+    members: [{ name: "Takuya Ito", handle: "tito" }]
+    writeup: https://arxiv.org/abs/2310.15674
+    note: "Documented in full in the peer-reviewed top-3 paper (Bukhari et al., Eur. Phys. J. C 2023)."
+  - rank: 2
+    team: IceMix
+    members:
+      - { name: "Maxim V. Shugaev", handle: "iafoss" }
+      - { name: "Habib Bukhari", handle: "drhabib" }
+    writeup: https://www.kaggle.com/competitions/icecube-neutrinos-in-deep-ice/writeups/icemix-2nd-place-solution-neutrino-direction-predi
+    note: "Introduced Fourier pulse encoding and Minkowski spacetime attention bias; identified the simulation t=0 timing artefact."
+  - rank: 3
+    team: Dipam Chakraborty
+    members: [{ name: "Dipam Chakraborty" }]
+    writeup: https://arxiv.org/abs/2310.15674
+    note: "Co-author of the joint Eur. Phys. J. C paper with IceCube physicists."
+deployability:
+  score: 5
+  verdict: "The 1st-place EdgeConv-Transformer has only ~6 million parameters per model, runs in FP16 with sequence bucketing at high throughput, and was directly evaluated by IceCube physicists in a peer-reviewed European Physical Journal C publication. Real-detector deployment requires removing the simulation t=0 time-origin feature."
+  inference: "FP16 inference with sequence-length bucketing achieves a 3× speedup over naive padding; single 6M-parameter models evaluate tens of thousands of events per second on a single GPU, well within IceCube's South Pole alert latency budget."
+  models: "1st place: 6 EdgeConv + Transformer models (~6M params each) stacked by a 3-layer MLP (single best model M2/M5 reached 0.963 rad private). 2nd place: hybrid Fourier-Transformer models (7.6M to 116M params)."
+  training: "Trained on subsets or full passes of the 138M simulated events using FP16 and 8:2 sequence bucketing on consumer/cloud GPUs."
+  externalData: "None. Trained solely on the official IceCube Monte Carlo simulation release."
+  licences:
+    code: "Methods and architectures published openly in Bukhari et al. (2023), Eur. Phys. J. C (arXiv:2310.15674)."
+    data: "Official IceCube Kaggle Monte Carlo dataset."
+    weights: "Architectures and hyperparameters fully documented in the paper and write-ups."
+  risks:
+    - "The IceMix team discovered a 0-time simulation artefact: absolute pulse timestamp t relative to the simulation trigger window leaked 0.0145–0.0150 rad of signal that does not exist in raw live detector streams. Deployed models must use relative arrival times (t − t_first) only."
+    - "Training data are Monte Carlo simulations with fixed ice optical properties; real Antarctic ice has local scattering and absorption variations around the dust layer (~2,000 m depth) that require calibration on experimental muon data."
+    - "Angular error varies sharply by event topology and energy: top models achieve under 0.5° on high-energy muon tracks (>10 TeV) and under 5° on high-energy cascades, whereas low-energy noisy events remain fundamentally limited by photon statistics."
+related:
+  - leap-atmospheric-physics-ai-climsim
+  - stanford-ribonanza-rna-folding
+  - czii-cryo-et-object-identification
+dataLinks:
+  - { label: "Kaggle competition data", url: "https://www.kaggle.com/competitions/icecube-neutrinos-in-deep-ice/data" }
+papers:
+  - { label: "Bukhari, Chakraborty, Eller, Ito, Shugaev & Ørsøe (2023) IceCube – Neutrinos in Deep Ice: The Top Solutions (Eur. Phys. J. C)", url: "https://arxiv.org/abs/2310.15674" }
+priority: 29
+status: complete
+updated: "2026-12-09"
+---
+
+## Problem and astroparticle physics context
+
+High-energy astrophysical neutrinos travel across cosmic distances unaffected by magnetic fields or interstellar dust, pointing straight back to violent cosmic accelerators such as active galactic nuclei and supernovae. Because neutrinos interact only via the weak nuclear force, detecting them requires instrumenting an immense target volume. The **IceCube Neutrino Observatory** at the geographic South Pole turns one cubic kilometre of deep, optically clear Antarctic glacial ice into a particle detector by suspending **5,160 Digital Optical Modules (DOMs)** along 86 vertical cable strings buried between 1,450 m and 2,450 m below the ice surface.
+
+When a neutrino occasionally collides with an atomic nucleus in the ice, it produces secondary charged particles travelling faster than the phase velocity of light in ice ($c/n$, with refractive index $n \approx 1.33$). Those particles emit a cone of blue **Cherenkov radiation** detected by nearby DOMs as discrete photon pulses. Two primary topologies arise:
+
+- **Tracks** (from muon neutrinos $\nu_\mu$): a high-energy muon travels kilometres in a straight line, lighting up a long chain of DOMs and permitting sub-degree directional reconstruction.
+- **Cascades** (from electron and tau neutrinos $\nu_e, \nu_\tau$): particle showers deposit their energy in a compact, nearly spherical ball of light, making incoming direction much harder to infer.
+
+Traditional maximum-likelihood reconstructions model ice scattering accurately but are slow for real-time multi-messenger alerts. IceCube hosted this competition (812 teams) to find fast deep-learning architectures that outperform its own **DynEdge** graph neural network baseline across all energies and topologies.
+
+<MediaFigure
+  src="/images/reports/icecube-observatory.jpg"
+  alt="The IceCube Laboratory building standing on the Antarctic ice sheet at the South Pole"
+  caption="The IceCube Laboratory at the geographic South Pole, which houses the surface data-acquisition computers connected to 5,160 optical sensors frozen 1,450 to 2,450 metres below the ice."
+  credit="Christopher Michel"
+  license="CC BY-SA 4.0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:IceCube_Neutrino_Observatory_in_2023_02.jpg"
+/>
+
+## Detector geometry and pulse data
+
+The dataset contains nearly **140 million simulated neutrino events** partitioned into 660 batches of 200,000 events each. Every event is a variable-length point cloud of DOM pulses with shape $[n_{\text{pulses}}, 6]$:
+
+- **Spatial coordinates** $(x, y, z)$ of the triggered DOM in metres (78 main strings spaced 125 m apart horizontally, plus 8 denser **DeepCore** strings at the centre; a horizontal band of volcanic dust around $z \approx -200\text{ m}$, corresponding to ~2,000 m depth, strongly increases light scattering).
+- **Arrival time** $t$ in nanoseconds.
+- **Integrated charge** $q$ in photoelectrons (proportional to the number of photons detected).
+- **Auxiliary flag** (`auxiliary` $\in \{0, 1\}$): whether the pulse passed the local coincidence trigger (two neighbouring DOMs hit within 1 $\mu\mathrm{s}$). Auxiliary pulses are heavily enriched in thermal/radioactive background noise, whereas non-auxiliary pulses mostly come from true Cherenkov light.
+
+<Diagram
+  id="icecube-geometry"
+  caption="Schematic of the IceCube cubic-kilometre sensor array (left) and how the top two solutions process variable-length pulse point clouds: interleaved local EdgeConv and Transformer layers (1st place) or Fourier coordinate encodings with relativistic Minkowski spacetime attention bias (2nd place)."
+/>
+
+## Evaluation metric and directional losses
+
+Every event's ground truth is the incoming neutrino's azimuth $\phi \in [0, 2\pi)$ and zenith $\theta \in [0, \pi]$. Submissions were evaluated by the **mean angular error**—the average geodesic opening angle $\Delta\psi$ in radians between the predicted and true 3D unit vectors across the test set:
+
+$$
+\mathrm{MAE}_{\text{angle}} = \frac{1}{N} \sum_{i=1}^{N} \arccos\!\left(\hat{\mathbf{u}}_i \cdot \mathbf{u}_i\right).
+$$
+
+<Foundation id="directional-statistics-vmf" />
+
+Regressing $(\phi, \theta)$ directly fails at the azimuth wrap-around ($0 \equiv 2\pi$) and at the zenith poles. Every top solution predicted a 3D vector $\mathbf{v} \in \mathbb{R}^3$ whose direction $\hat{\mathbf{u}} = \mathbf{v}/\|\mathbf{v}\|_2$ estimates the neutrino vector and whose magnitude $\kappa = \|\mathbf{v}\|_2$ represents angular concentration (confidence).
+
+## First-place solution: EdgeConv + Transformer (Takuya Ito)
+
+IceCube's reference model, **DynEdge**, applied dynamic $k$-nearest-neighbour EdgeConv message passing across pulses, achieving `1.018` radians when trained on 7.8% of the data and `0.985` radians on the full dataset (Bukhari et al., 2023).
+
+<Foundation id="graph-neural-networks" />
+
+Takuya Ito (1st place, **Private LB `0.960` rad**) diagnosed two bottlenecks in pure dynamic GNNs: recomputing $k$-NN graphs at every layer is expensive, and local graph neighbourhoods take many hops to connect distant DOMs along a kilometre-long muon track. His solution replaced DynEdge with a compact (~6M parameters per model) hybrid architecture:
+
+1. **Static $k$-NN modified EdgeConv blocks:** each pulse connects to its $k = 6$ nearest neighbours in static 3D $(x, y, z)$ or 4D $(x, y, z, t)$ coordinates, aggregating $\sum_{j \in \mathcal{N}(i)} h_\Theta(x_i, x_j - x_i, x_j)$. Keeping the graph static eliminated repeated $k$-NN recomputation while preserving local spatial geometry.
+2. **Interleaved Transformer layers:** 3 to 4 blocks alternate modified EdgeConv with standard multi-head self-attention (hidden dimension 256, 8 heads), allowing every photon pulse to attend globally across the full detector in a single hop.
+3. **Global pooling and homophily statistics:** node representations are aggregated by global max pooling together with a learned homophily ratio measuring local neighbourhood consistency before predicting $\mathbf{v} \in \mathbb{R}^3$.
+4. **Combined von Mises–Fisher + opening-angle loss:** training with the composite objective
+
+$$
+\mathcal{L}(\mathbf{v}, \mathbf{u}) = \Delta\psi - \kappa\cos(\Delta\psi) + \ln\frac{\sinh\kappa}{\kappa}
+$$
+
+(minimising angular error plus vMF negative log-likelihood) beat pure vMF loss alone by **0.005 radians** on validation.
+5. **Engineering throughput (3× speedup):** because event pulse counts span from fewer than 10 to thousands, naive batch padding wastes most GPU FLOPs. Grouping events into length buckets (8:2 ratio) combined with FP16 mixed precision yielded a $3\times$ training and inference speedup, enabling training across the full ~138M-event archive.
+
+Individual models in Takuya Ito's 6-model suite (`M2` and `M5`) each scored **`0.963` radians** on the private leaderboard. Stacking all 6 models' predicted 3D vectors and concentration parameters with a 3-layer MLP lowered error by a further `0.003` rad to **`0.960` radians**.
+
+## Second-place solution: Fourier encoding and Minkowski bias (`IceMix`)
+
+Maxim V. Shugaev (`iafoss`) and Habib Bukhari (`drhabib`), competing as **IceMix**, finished at **`0.9602` radians**—just `0.0002` rad behind 1st place—with a pure/hybrid Transformer family (`T`, `S`, `B`, ranging from 7.6M to 116M parameters) built on two physics-grounded representational ideas:
+
+1. **Fourier positional encoding of continuous pulse features:** raw Cartesian coordinates $(x, y, z)$ and arrival times $t$ vary smoothly over hundreds of metres and thousands of nanoseconds, yet a sharp muon track creates millimetre-scale geometric structure in arrival-time differences. Mapping every continuous input feature through multi-frequency sinusoidal Fourier features gave attention heads sharp high-frequency spatial and temporal resolution. In their controlled ablation on model `T-d32`, removing Fourier encoding degraded validation angular error from **`0.9704` to `0.9900` radians**—a massive `0.0196` rad loss.
+2. **Relativistic Minkowski spacetime interval as attention bias:** a true Cherenkov photon emitted by a particle travelling at speed $c$ reaches DOM $j$ from DOM $i$ along the light cone where $c^2 \Delta t_{ij}^2 - \|\Delta \mathbf{r}_{ij}\|^2 \approx 0$ (modified in ice by $c/n$). Uncorrelated background noise pulses violate this causal relation. `IceMix` injected the pairwise Minkowski interval $ds_{ij}^2 = c^2 (t_j - t_i)^2 - \|\mathbf{r}_j - \mathbf{r}_i\|^2$ (and spatial distance) as a learned relative attention bias in the first four Transformer blocks, letting the network immediately separate causal Cherenkov wavefronts from random noise hits.
+
+<Bars
+  data={[
+    ["IceCube DynEdge GNN baseline (7.8% data)", 1.018],
+    ["IceMix T-d32 without Fourier encoding (CV ablation)", 0.99],
+    ["IceCube DynEdge GNN baseline (full 138M data)", 0.985],
+    ["IceMix T-d32 with Fourier encoding (CV ablation)", 0.9704],
+    ["1st place single model M2/M5 (EdgeConv + Transformer)", 0.963],
+    ["2nd place IceMix ensemble (Fourier + Minkowski)", 0.9602],
+    ["1st place Takuya Ito ensemble (6 models + MLP stacker)", 0.96]
+  ]}
+  domain={[0.94, 1.03]}
+  highlight={6}
+  caption="Mean angular error in radians (lower is better) across baselines, ablations, and top solutions. Note how removing Fourier encoding degrades error by nearly 0.02 rad—larger than the entire gap between DynEdge and 1st place (source: Bukhari et al. 2023, Eur. Phys. J. C; IceMix write-up)."
+/>
+
+<Callout kind="caution" title="The simulation t = 0 timing artefact">
+
+While analysing feature importances, the `IceMix` team uncovered an important simulation artefact: the absolute timestamp $t$ in the competition parquet files was measured relative to the Monte Carlo trigger start ($t = 0$), which correlated weakly with event geometry and depth. Replacing absolute $t$ with physically valid relative arrival times $(t - t_{\text{first}})$ shifted validation angular error by **0.0145 to 0.0150 radians** (145–150 basis points). In the joint *Eur. Phys. J. C* evaluation with IceCube physicists, removing absolute trigger time is mandatory for real-detector deployment, where the absolute start of an unanchored stream carries no physical meaning.
+
+</Callout>
+
+## Peer-reviewed evaluation and deployability
+
+Unusually for machine-learning competitions, the top three teams (Takuya Ito, Maxim Shugaev & Habib Bukhari, and Dipam Chakraborty) co-authored a peer-reviewed paper with IceCube physicists (Eller and Ørsøe) in the *European Physical Journal C* (`arXiv:2310.15674`). Their evaluation broke performance down by physical regime:
+
+- **High-energy tracks ($> 10\text{ TeV}$):** angular resolution reaches **better than $0.5^\circ$**, approaching the performance of expensive full-ice maximum-likelihood reconstructions at a small fraction of the latency.
+- **High-energy cascades ($> 10\text{ TeV}$):** angular resolution drops **below $5^\circ$**, a regime where traditional fast reconstructions historically struggled.
+- **Operational readiness:** a single 6M-parameter EdgeConv–Transformer running in FP16 with length bucketing processes neutrino events fast enough for South Pole real-time astrophysical alert filtering, provided absolute simulation timestamps are stripped and models are calibrated against real Antarctic ice optical measurements.

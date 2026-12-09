@@ -1,0 +1,188 @@
+---
+slug: leap-atmospheric-physics-ai-climsim
+title: "LEAP Atmospheric Physics using AI ClimSim (2024)"
+shortTitle: LEAP ClimSim
+kaggleSlug: leap-atmospheric-physics-ai-climsim
+kaggleUrl: https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim
+year: 2024
+dates: { start: "2024-04-19", end: "2024-07-16" }
+host: LEAP (Learning the Earth with Artificial Intelligence and Physics), NSF Science and Technology Center at Columbia University
+domain: earth-climate-energy
+dataTypes: [tabular, time-series]
+taskTypes: [regression]
+field: Climate modelling and atmospheric physics
+modality: [atmospheric column profiles (60 vertical levels)]
+tasks: [multi-output regression, physics emulation]
+techniques:
+  - physics-emulation
+  - per-position-regression
+  - conformers
+  - transformers
+  - auxiliary-losses
+  - external-data
+  - ensembling
+  - leaderboard-discipline
+metric:
+  name: Mean column-wise R²
+  summary: "Unweighted mean of the coefficient of determination R² across all active atmospheric target columns after per-column physical scaling (with zero-weight constant columns excluded)."
+constraints: { runtime: "9 h", hardware: "Kaggle TPU / GPU", internet: true, other: "External ClimSim low-resolution and high-resolution archives on Hugging Face were permitted; unshuffled initial test set was replaced mid-competition." }
+summary: "The competition asked participants to emulate sub-grid atmospheric physics—clouds, convection, turbulence and radiation—inside the E3SM-MMF climate simulator across 60 vertical pressure levels. The winning solo solution treats each atmospheric column as a 60-step sequence fed into a 12-layer Squeezeformer with dual per-level and per-variable normalisations, auxiliary confidence and geolocation losses, and joint training on low- and high-resolution ClimSim data. A 13-model ensemble reached 0.79123 mean R² on the private leaderboard at a total compute cost of roughly $200–$300."
+winningIdea: "Viewing the 556 tabular climate features as a structured 60-level vertical atmospheric sequence—and feeding both per-level and per-variable normalisations simultaneously into a dropout-free 12-layer Squeezeformer trained with MAE plus confidence-error and geolocation auxiliary losses—unlocked accurate sub-grid physics emulation on modest TPU budgets."
+solutions:
+  - rank: 1
+    team: greySnow
+    members: [{ name: "Shlomo Ron", handle: "shlomoron" }]
+    writeup: https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/523063
+    code:
+      - { label: "1st-place solution repository (MIT)", url: "https://github.com/shlomoron/LEAP-solution" }
+  - rank: 4
+    team: "634kami (DeNA summary)"
+    members: [{ name: "634kami" }]
+    writeup: https://zenn.dev/dena/articles/b4c3a5a04b7644
+  - rank: 10
+    team: Updraft
+    writeup: https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/discussion/523041
+    note: "Documented climate-invariant feature engineering (Beucler et al.) and Gaussian negative log-likelihood confidence loss."
+deployability:
+  score: 4
+  verdict: "The winning Squeezeformer is MIT-licensed, compact enough to train on $200–$300 of Colab/Kaggle TPUs, and runs orders of magnitude faster than explicit cloud-resolving physics. Offline R² does not automatically guarantee multi-year coupled climate-model stability without online rollout testing and physical conservation constraints."
+  inference: "Batched forward pass over all global atmospheric columns takes milliseconds per model timestep on modern GPUs or TPUs; the competition ensemble of 13 models is heavier than needed for a single coupled GCM surrogate, where one 384-dim model already achieves 0.78811 private R²."
+  models: "13-model ensemble: 5 Squeezeformer models trained on low-resolution ClimSim and 8 Squeezeformer models trained on combined low- and high-resolution data (blended 0.35 : 0.65). Single 384-dim model scored 0.78811 private R²."
+  training: "Trained entirely on Kaggle and Google Colab TPUs (v3-8 / v2-8) for an estimated total cost of $200 to $300."
+  externalData: "Public Hugging Face ClimSim low-resolution archive (744 GB) and a ~2.6 TB subset of the ClimSim high-resolution archive (41.2 TB total), sampled at a 2:1 low-to-high ratio."
+  licences:
+    code: "MIT licence (shlomoron/LEAP-solution)."
+    data: "ClimSim dataset on Hugging Face (CC BY 4.0 / open research release by LEAP)."
+    weights: "Reproducible from the linked Kaggle training notebooks and TFRecord scripts."
+  risks:
+    - "Offline single-step R² evaluates one 20-minute physics step in isolation; when coupled back into the dynamical core of E3SM, small biases in upper-tropospheric moisture or energy conservation can accumulate and cause numerical blow-up over multi-month rollouts."
+    - "Auxiliary latitude/longitude prediction improves offline fit on fixed grid geometry, but a deployed climate emulator must generalise across warming climates where temperature and humidity move outside historical training bounds."
+    - "Because the original public test set had unshuffled temporal structure before being replaced, historical leaderboard discussions before the reset should not be conflated with final private scores."
+related:
+  - google-research-identify-contrails-reduce-global-warming
+  - stanford-ribonanza-rna-folding
+  - asl-fingerspelling
+dataLinks:
+  - { label: "Kaggle competition data", url: "https://www.kaggle.com/competitions/leap-atmospheric-physics-ai-climsim/data" }
+  - { label: "ClimSim dataset on Hugging Face", url: "https://huggingface.co/datasets/LEAP/ClimSim_low-res" }
+papers:
+  - { label: "Yu et al. (2023) ClimSim: A large multi-scale dataset for hybrid physics-ML climate emulation (NeurIPS)", url: "https://arxiv.org/abs/2306.08754" }
+  - { label: "Beucler et al. (2024) Climate-Invariant Machine Learning (Science Advances)", url: "https://www.science.org/doi/10.1126/sciadv.adj7250" }
+priority: 28
+status: complete
+updated: "2026-12-09"
+---
+
+## Problem and climate-modelling context
+
+Global climate models solve the fluid dynamics of the atmosphere on a coarse three-dimensional grid whose horizontal cells span 50 to 150 km. Processes that happen inside a single grid cell—deep convective thunderclouds, shallow cumulus, turbulent boundary-layer mixing, microphysical ice/liquid transitions, and radiative transfer—cannot be resolved directly on that grid. Instead, climate models approximate them with hand-written sub-grid parameterisations, which remain the largest source of uncertainty in climate sensitivity projections.
+
+Multi-scale modelling frameworks (MMF), such as the US Department of Energy's **E3SM-MMF**, embed a two-dimensional cloud-resolving model inside every horizontal column of the global grid. E3SM-MMF simulates convection and clouds far more faithfully than traditional parameterisations, but at roughly $1{,}000\times$ the computational cost, restricting simulations to short time horizons. The **ClimSim** project (Yu et al., 2023), led by the NSF LEAP centre at Columbia University, released multi-terabyte archives of E3SM-MMF column inputs and outputs so that neural networks could learn to emulate the embedded cloud-resolving physics at a tiny fraction of the compute cost.
+
+<MediaFigure
+  src="/images/reports/climsim-convection.jpg"
+  alt="NASA International Space Station photograph of a deep cumulonimbus anvil cloud towering over Africa"
+  caption="Deep tropical convection photographed from the International Space Station. Cumulonimbus updrafts transport heat and moisture vertically across the entire troposphere on horizontal scales far smaller than a global climate model grid cell—the exact sub-grid physics that ClimSim emulators predict."
+  credit="NASA Earth Observatory / ISS Crew Earth Observations"
+  license="Public domain"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Cumulonimbus_cloud_over_Africa.jpg"
+/>
+
+## Data structure: 60 vertical atmospheric levels
+
+Each row represents a single vertical atmospheric column at one 20-minute model timestep, discretised into **60 vertical pressure levels** from the top of the stratosphere (level 0) down to Earth's surface (level 59):
+
+- **556 input features:** 9 vertical state profiles evaluated at all 60 levels ($9 \times 60 = 540$ values)—including temperature, specific humidity, liquid and ice cloud condensates, horizontal winds, ozone, and methane—plus 16 scalar boundary conditions (surface pressure, solar insolation, latent and sensible heat fluxes, surface albedo, snow depth, and cosine of solar zenith angle).
+- **368 output targets:** 6 vertical tendency profiles across all 60 levels ($6 \times 60 = 360$ values)—the rates of change of temperature, moisture, cloud liquid, cloud ice, and horizontal winds induced by sub-grid physics—plus 8 scalar radiative and precipitation fluxes at the top of atmosphere and surface.
+
+Participants were allowed to train on the official Kaggle subset as well as the full public **ClimSim** archives on Hugging Face: **744 GB** of low-resolution data (`ClimSim_low-res`, 384 columns globally) and **41.2 TB** of high-resolution data (`ClimSim_high-res`, 21,600 columns globally).
+
+<Diagram
+  id="climsim-column"
+  caption="Column-sequence formulation used by Shlomo Ron (1st place): 9 vertical profiles and 16 broadcast scalars form a length-60 sequence normalised simultaneously per level and per variable, processed by a 12-layer Squeezeformer with a wide SwiGLU output head."
+/>
+
+## Evaluation metric and physical weighting
+
+Submissions were scored by the mean **coefficient of determination ($R^2$)** across all active target columns after multiplying each target by an official physical weighting factor $w_j$ (converting moisture, temperature, and radiation tendencies into comparable energy-flux units of $\mathrm{W\,m^{-2}}$):
+
+$$
+R^2_j = 1 - \frac{\sum_{i=1}^{N} (y_{i,j} - \hat{y}_{i,j})^2}{\sum_{i=1}^{N} (y_{i,j} - \bar{y}_j)^2}, \qquad \mathrm{Score} = \frac{1}{|J_{\text{active}}|} \sum_{j \in J_{\text{active}}} R^2_j.
+$$
+
+Target columns whose physical weight $w_j = 0$ (such as near-zero stratospheric moisture tendencies where variance vanishes) were excluded from the average.
+
+<Deep title="Why R² behaves differently from MSE across vertical levels" kind="math">
+
+In MSE training over unnormalised targets, lower-tropospheric heating rates—which have large variance—dominate the gradient while upper-stratospheric tendencies with tiny variance contribute almost nothing. Under column-wise mean $R^2$, however, every active level $j$ carries equal weight $1/|J_{\text{active}}|$, regardless of whether its physical variance $\sigma_j^2$ is $10^{-2}$ or $10^{-10}$.
+
+Minimising the unweighted sum of per-target squared errors normalised by target variance,
+
+$$
+\mathcal{L}_{\mathrm{norm}}(\hat{y}, y) = \sum_{j \in J_{\text{active}}} \frac{1}{\sigma_j^2} (y_{i,j} - \hat{y}_{i,j})^2,
+$$
+
+is directly proportional to maximising mean $R^2$. In practice, ClimSim targets contain extreme convective outliers (heavy-tailed spikes), so a pure squared loss suffers unstable gradients; the winning solution replaced MSE with **MAE (L1) loss** on variance-normalised targets paired with a learned per-target error/confidence loss, which stabilised TPU training while still driving up $R^2$.
+
+</Deep>
+
+## Winning solution (Shlomo Ron / `greySnow`, 1st place)
+
+Shlomo Ron (`shlomoron`) won solo gold with a disciplined, remarkably economical pipeline trained entirely on Kaggle and Google Colab TPUs for roughly \$200–\$300 total.
+
+### 1. Reshaping tabular rows into a 60-level sequence
+
+Tree-based tabular baselines (LightGBM, CatBoost) treat the 556 columns as independent features, ignoring the vertical ordering of the atmosphere where radiation propagates top-to-bottom and convective plumes rise bottom-to-top. Reshaping every sample into a sequence of length $L = 60$ (one token per pressure level, with the 16 scalar boundary features broadcast to all 60 levels) turns climate emulation into a 1D sequence-to-sequence problem structurally similar to RNA base-reactivity prediction (`stanford-ribonanza-rna-folding`) and sign-language landmark decoding (`asl-fingerspelling`).
+
+### 2. Simultaneous dual normalisation and soft outlier clipping
+
+Atmospheric variables span many orders of magnitude from the surface to the stratosphere: specific humidity drops by more than four orders of magnitude with altitude. Normalising each level $l \in \{0, \dots, 59\}$ independently (`per-level z-score`) makes subtle stratospheric fluctuations visible, whereas normalising each physical variable across all 60 levels (`per-variable z-score`) preserves the vertical gradient that governs buoyancy and radiative transfer.
+
+Drawing on the 1st-place technique from `asl-fingerspelling`, `greySnow` fed **both normalisations simultaneously** as concatenated channels at every level, along with soft square-root and logarithmic compression for heavy-tailed cloud condensate outliers. The network therefore had access to both local anomaly magnitude and true vertical profile shape at every layer.
+
+### 3. Dropout-free 12-layer Squeezeformer with wide SwiGLU head
+
+The core backbone is a **12-layer Squeezeformer** (convolution-augmented self-attention blocks) running over the 60 vertical levels at hidden widths of 256, 384, or 512, with **zero dropout**. Because the training archive contains tens of millions of non-repeating atmospheric columns, regularising with dropout reduced model capacity rather than preventing overfitting. The sequence output feeds a wide Swish + SwiGLU prediction head (hidden dimensions 1024 or 2048) projecting to the 6 vertical tendency profiles per level and pooled scalar fluxes.
+
+### 4. Multi-task losses: MAE + confidence + geolocation
+
+Three loss terms worked together during training:
+
+1. **Variance-normalised MAE loss** on all active target columns, providing outlier resistance compared to MSE.
+2. **Confidence (error-prediction) auxiliary loss** (adapted from the 3rd-place `stanford-ribonanza-rna-folding` solution): a secondary head predicts the absolute residual $|y_{i,j} - \hat{y}_{i,j}|$ of the primary head, teaching the representation which atmospheric regimes carry high irreducible sub-grid stochasticity.
+3. **Auxiliary spatiotemporal loss:** predicting the column's latitude, longitude, and diurnal/seasonal $\sin/\cos$ cycles encouraged the Squeezeformer to infer synoptic climate regime (tropics vs mid-latitudes vs polar night) directly from the vertical temperature and insolation profile.
+
+### 5. Mixed low- and high-resolution TPU streaming
+
+Downloading and training on the full 41.2 TB high-resolution ClimSim archive was impractical on free or low-cost hardware. Shlomo Ron converted the entire 744 GB low-resolution archive plus a **~2.6 TB sampled subset** of the high-resolution archive into sharded TFRecords streamed directly to TPUs at a **2:1 low-to-high-resolution batch ratio**.
+
+<Bars
+  data={[
+    ["10th place (Team Updraft, climate-invariant + NLL, private)", 0.78618],
+    ["Winner single 384-dim LR+HR Squeezeformer (4 epochs, private)", 0.78811],
+    ["Winner 13-model ensemble (5 LR + 8 LR+HR, 0.35:0.65, private)", 0.79123]
+  ]}
+  domain={[0.775, 0.795]}
+  highlight={2}
+  caption="Private leaderboard mean R² scores on LEAP ClimSim. A single 384-dimensional Squeezeformer trained on mixed low- and high-resolution data already reached 0.78811, within 0.0031 of the full 13-model ensemble (source: shlomoron write-up; Team Updraft write-up)."
+/>
+
+<Callout kind="note" title="Cross-competition transfer in action">
+
+The 1st-place ClimSim solution explicitly combined architectural ideas verified in two prior Kaggle competitions documented in Nolad: dual-normalisation sequence inputs from `asl-fingerspelling` (1st place) and per-target confidence-error prediction from `stanford-ribonanza-rna-folding` (3rd place), paired with Squeezeformer blocks originally developed for automatic speech recognition.
+
+</Callout>
+
+## Alternative top approaches and competition history
+
+Other gold-medal teams illuminated complementary physics-informed strategies:
+
+- **Climate-invariant feature engineering and Gaussian NLL (10th place, Team Updraft):** following Beucler et al. (2024), Team Updraft replaced raw specific humidity and temperature with physically invariant thermodynamic quantities (such as relative humidity and moist static energy) and trained with a **confidence-aware Gaussian negative log-likelihood loss** $\frac{1}{2}\ln\sigma^2 + \frac{(y - \hat{y})^2}{2\sigma^2}$ alongside hard-sample doping, reaching `0.78503`–`0.78618` private $R^2$.
+- **Hybrid 1D CNN + Transformer + RNN ensembles (4th place, `634kami`):** combined 1D ResNet/U-Net encoders for sharp vertical boundary-layer gradients with BiGRU and Transformer layers for column-wide radiative coupling.
+- **Test-set reset and leak discipline:** mid-competition, participants discovered that the initial test file preserved sequential spatial/temporal ordering from the simulator, allowing non-physical neighbour lookup. The hosts replaced the test set with a properly shuffled split and required prize-winning code verification to ensure solutions relied strictly on single-column physics.
+
+## Deployability assessment
+
+From a compute and licensing standpoint, the winning Squeezeformer is immediately deployable: MIT-licensed, reproducible from public scripts on modest TPU budgets, and orders of magnitude faster than running an embedded cloud-resolving model inside E3SM-MMF. A single 384-dim model delivers `0.78811` private $R^2$ without needing the 13-model competition ensemble.
+
+However, climate-model deployment imposes a stricter scientific requirement than offline accuracy: **coupled online stability**. When a neural emulator is plugged back into a General Circulation Model (GCM) and stepped forward thousands of times, small systematic biases in moisture conservation or upper-level radiative heating can amplify into unphysical drifts or numerical blow-up. Operational adoption therefore pairs the Squeezeformer backbone with hard physical conservation layers (enforcing column energy and water mass conservation) and climate-invariant input normalisations (Beucler et al., 2024) validated over multi-year coupled climate rollouts.

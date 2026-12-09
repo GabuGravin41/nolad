@@ -58,6 +58,19 @@ for (const file of files) {
   if (body) {
     for (const m of body.matchAll(/<Foundation\s+id="([^"]+)"/g)) if (!foundationIds.has(m[1])) problems.push(`unknown foundation ${m[1]}`);
     for (const m of body.matchAll(/<Diagram\s+id="([^"]+)"/g)) if (!figIds.has(m[1])) problems.push(`unknown figure ${m[1]}`);
+    for (const m of body.matchAll(/<MediaFigure\b([\s\S]*?)\/>/g)) {
+      const attrs = m[1];
+      const srcMatch = attrs.match(/\bsrc="([^"]+)"/);
+      if (!srcMatch) {
+        problems.push("MediaFigure missing src");
+      } else {
+        const imgPath = path.join(root, "apps/web/public", srcMatch[1].replace(/^\/+/, ""));
+        if (!fs.existsSync(imgPath)) problems.push(`missing MediaFigure image ${srcMatch[1]}`);
+      }
+      for (const req of ["alt", "caption", "credit", "license", "sourceUrl"]) {
+        if (!new RegExp(`\\b${req}="[^"]+"`).test(attrs)) problems.push(`MediaFigure missing ${req}`);
+      }
+    }
     try {
       await compile(body, {
         remarkPlugins: [remarkGfm, remarkMath, noExpressions],

@@ -77,7 +77,7 @@ dataLinks:
   - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/data" }
   - { label: "Superlets implementation (irhum/superlets)", url: "https://github.com/irhum/superlets" }
 priority: 18
-updated: "2026-09-29"
+updated: "2026-12-09"
 ---
 
 ## Clinical background
@@ -85,6 +85,15 @@ updated: "2026-09-29"
 Patients in intensive care, for example after cardiac arrest, stroke or brain injury, or with severe infection, can have seizures that produce no visible convulsions. Such seizures are detected with continuous **electroencephalography (EEG)**, in which electrodes on the scalp record the electrical activity of the brain for hours or days. Untreated seizures, and some seizure-like patterns, are associated with brain injury, so the recordings need prompt review.
 
 The review is done by neurologists trained in EEG. The competition description names it as a bottleneck: it is slow and expensive, readers tire, and different readers classify the same segment differently. The patterns of interest are defined in the American Clinical Neurophysiology Society's critical care EEG terminology (ACNS, 2021 version), and experts disagree on many segments. The host group at Massachusetts General Hospital (Brandon Westover's laboratory) had developed an expert-level classifier, SPaRCNet, published in *Neurology* in 2023 (Jing, Ge et al.). The competition used the same data.
+
+<MediaFigure
+  src="/images/reports/eeg-seizure.png"
+  alt="Multi-channel scalp EEG trace showing a sudden burst of synchronous 3 Hz generalised spike-and-wave seizure activity across channels"
+  caption="Multi-channel scalp EEG recording illustrating synchronous 3 Hz generalised spike-and-wave seizure discharges across bipolar electrode chains. Winning HMS solutions combined raw 1D waveform models with 2D time–frequency spectrograms and superlets to capture both sharp transient spikes and rhythmic frequency evolution."
+  credit="Bromfield et al."
+  license="CC BY-SA 4.0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:EEG_Absence_seizure.png"
+/>
 
 <Deep title="The six classes and the ictal–interictal–injury continuum" kind="domain">
 

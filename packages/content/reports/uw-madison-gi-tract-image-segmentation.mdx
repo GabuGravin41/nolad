@@ -258,11 +258,23 @@ which is thresholded at 0.4. Slices that the classifiers rejected keep an empty 
 
 The two families receive different context. The 2.5D models see three slices spanning five slice positions around the slice being segmented, and their predictions for neighbouring slices are made independently. The 3D models process the whole volume. The write-ups report the fusion weights but not a separate score for the 3D group within the final ensemble.
 
+<Bars
+  data={[
+    ["3D SegResNet baseline (yiheng MONAI pipeline, public)", 0.877],
+    ["Single 2.5D U-Net (nccsm, public)", 0.883],
+    ["Fused 2.5D ensemble (5 U-Nets + 2 UPerNets, public)", 0.889]
+  ]}
+  domain={[0.87, 0.895]}
+  highlight={2}
+  caption="Public leaderboard progression reported by the winning team (nccsm) prior to combining the 2.5D and 3D logit ensembles."
+/>
+
 <Foundation id="ensembling-tta" />
 
 ## Comparison with other competitions
 
 - **SIIM-ACR pneumothorax (2019).** The winners of that competition also separated the decision that an image is empty from the segmentation, with a minimum pixel count, and the UW-Madison winners credit their design to those solutions. In both metrics a single predicted pixel on an image without the structure gives a Dice of 0.
+- **Google Research Identify Contrails (2023)** contrasts directly with this empty-slice penalty: because contrails were scored with *global* Dice across all test pixels pooled together rather than per-slice Dice, predicting a stray pixel on an empty scene did not trigger a 1.0 → 0.0 cliff and no separate empty-scene classifier was needed.
 - **HuBMAP + HPA organ segmentation** is the other segmentation competition in the collection. It uses histology images, and its main difficulty was the transfer between tissue sources in training and test.
 - **The 2.5D input** also appears in the haemorrhage, cervical spine and abdominal trauma reports. The second-place team in the cervical spine competition adapted the same public UW-Madison 2.5D notebook for vertebra segmentation.
 

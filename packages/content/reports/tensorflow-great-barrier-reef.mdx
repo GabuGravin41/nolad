@@ -1,0 +1,181 @@
+---
+slug: tensorflow-great-barrier-reef
+title: "TensorFlow Help Protect the Great Barrier Reef (2022)"
+shortTitle: Great Barrier Reef COTS
+kaggleSlug: tensorflow-great-barrier-reef
+kaggleUrl: https://www.kaggle.com/competitions/tensorflow-great-barrier-reef
+year: 2022
+dates: { start: "2021-11-22", end: "2022-02-14" }
+host: TensorFlow, CSIRO, and the Great Barrier Reef Foundation
+domain: ecology-environment
+dataTypes: [images, video]
+taskTypes: [detection]
+field: Marine ecology and reef conservation
+modality: [underwater manta-tow survey video (1280 × 720 RGB)]
+tasks: [small-object detection, sequential video tracking]
+techniques:
+  - object-detection
+  - cnn-backbones
+  - domain-augmentation
+  - ensembling
+  - tta
+  - threshold-tuning
+  - grouped-cv
+metric:
+  name: Mean micro-F2 across IoU 0.30–0.80
+  summary: "Micro-averaged F2 score (weighting recall four times higher than precision) averaged over 11 bounding-box IoU thresholds from 0.30 to 0.80 in steps of 0.05."
+constraints: { runtime: "9 h", hardware: "1 × NVIDIA P100 (Kaggle)", internet: false, other: "Sequential frame-by-frame hidden test API (~13,000 underwater survey frames); no access to future frames." }
+summary: "The competition asked participants to detect invasive coral-eating Crown-of-Thorns Starfish (COTS) in underwater tow-camera video transects of the Great Barrier Reef under a recall-heavy F2 metric. Top YOLOv5 solutions addressed severe train-to-test scale shift by scaling inference resolution up to 3,200–4,800 pixels, training without background-only frames under 90-degree rotation augmentation, validating with strict video-level splits, and adding causal cross-frame attention-area tracking. The documented second-place solution reached 0.737 F2 on the private leaderboard (up from 0.648 public), and subsequent peer-reviewed work demonstrated real-time edge deployment on Jetson hardware."
+winningIdea: "Underwater reef starfish occupy only a tiny fraction of a 720p frame and appeared at smaller apparent scales in hidden survey transects than in training. Upscaling YOLOv5l6 inference to 3,200–4,800 pixels combined with lightweight causal frame-to-frame attention boosting recovered small occluded starfish under the recall-weighted F2 metric."
+solutions:
+  - rank: 2
+    team: "Matthieu Planté, Mathurin Ache, Chenglu & AnhMeow"
+    members:
+      - { name: "Matthieu Planté" }
+      - { name: "Mathurin Ache" }
+      - { name: "Chenglu", handle: "snaker" }
+      - { name: "AnhMeow" }
+    writeup: https://www.kaggle.com/competitions/tensorflow-great-barrier-reef/writeups/2nd-solution-yolov5
+    code:
+      - { label: "2nd-place YOLOv5 repository", url: "https://github.com/louis-she/reef-solution" }
+    note: "Private LB 0.737 (Public 0.648); full ablation of resolution scaling, video-grouped CV, and attention-area tracking."
+deployability:
+  score: 4
+  verdict: "Standard single-stage YOLOv5 detectors with simple IoU-based causal tracking are straightforward to export to TensorRT or ONNX for underwater survey vessels. However, the 4,800-pixel multi-resolution ensemble used for Kaggle F2 maximisation is far too slow for real-time edge inference and must be replaced by a single high-resolution stride-4 detector or Jetson-optimised model."
+  inference: "The 2nd-place Kaggle submission ran 4 YOLOv5l6 models across 11 resolution/rotation passes fused with Weighted Boxes Fusion (WBF) inside the 9-hour P100 budget (~13,000 frames). For real-time onboard survey boats, single-model TensorRT variants achieve 2–22 FPS on Jetson Xavier (Li et al.)."
+  models: "2nd place: 4 YOLOv5l6 models trained at high resolutions (up to 2,400–3,200 px) with multi-scale/rotation inference and WBF + causal attention-area tracking."
+  training: "Trained on standard single/multi-GPU setups using PyTorch YOLOv5 from MS-COCO pretrained weights."
+  externalData: "MS-COCO pretrained YOLOv5 checkpoints only."
+  licences:
+    code: "YOLOv5 carries a GPL-3.0 licence; commercial closed-source deployment requires an Ultralytics enterprise licence or switching to an Apache-2.0 / MIT detector."
+    data: "CSIRO / Great Barrier Reef Foundation open benchmark dataset (publicly reused in subsequent marine-ecology papers)."
+    weights: "Reproducible from the linked repository and COCO-pretrained YOLOv5 weights."
+  risks:
+    - "The private test set contained starfish at different camera-to-reef distances (smaller apparent pixel sizes) than the three training videos, causing large CV-to-LB shifts when inference resolution changed. Operational cameras mounted at variable altitudes require multi-scale training or altitude-aware scaling."
+    - "Turbidity, colour cast, coral bleaching, and lighting vary sharply across reef sites and seasons; models trained on three survey videos require ongoing field validation on new reefs."
+    - "GPL-3.0 licensing of the YOLOv5 codebase must be checked before integrating into proprietary marine-robotics firmware."
+related:
+  - birdclef-2024
+  - nfl-player-contact-detection
+  - biohub-cell-tracking-during-development
+dataLinks:
+  - { label: "Kaggle competition data", url: "https://www.kaggle.com/competitions/tensorflow-great-barrier-reef/data" }
+papers:
+  - { label: "HiFi-Det (2026) Collaborative Multi-Scale Frequency-Domain Feature Learning for COTS Detection (J. Mar. Sci. Eng.)", url: "https://www.mdpi.com/2077-1312/14/16/1523" }
+  - { label: "YOLOv7-CHS (2023) Underwater Object Detection on Starfish Benchmark (J. Mar. Sci. Eng.)", url: "https://www.mdpi.com/2077-1312/11/10/1949" }
+priority: 34
+status: complete
+updated: "2026-12-09"
+---
+
+## Problem and marine-ecology context
+
+The **Crown-of-Thorns Starfish** (*Acanthaster planci*, abbreviated **COTS**) is a venomous coral-eating starfish native to the Indo-Pacific. At low background densities, COTS are part of a healthy reef ecosystem; during population outbreaks, however, aggregations strip live hard coral across hundreds of kilometres of the Great Barrier Reef, causing coral losses comparable to cyclones and mass bleaching events.
+
+Marine managers at Australia's Commonwealth Scientific and Industrial Research Organisation (**CSIRO**) and the Great Barrier Reef Foundation monitor outbreak fronts using **manta-tow surveys**—towing divers or underwater camera sleds behind boats along reef perimeters to count COTS and dispatch targeted culling teams before outbreaks spread. Manually reviewing tens of thousands of underwater video frames is slow and expensive. TensorFlow, CSIRO, and the Great Barrier Reef Foundation hosted this competition (over 2,000 teams) to detect COTS accurately in real underwater survey video streams.
+
+<MediaFigure
+  src="/images/reports/cots-starfish.jpg"
+  alt="A spiny Crown-of-Thorns Starfish (Acanthaster planci) resting against textured reef coral"
+  caption="A Crown-of-Thorns Starfish (Acanthaster planci) camouflaged against reef substrate. In underwater tow-camera footage, turbidity, blue-green light absorption, partial coral occlusion, and small apparent pixel size make individual starfish difficult to separate from textured coral."
+  credit="Richard A. Collato"
+  license="CC BY-SA 3.0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Crown_of_Thorns_Starfish.jpg"
+/>
+
+## Data, camera physics, and validation traps
+
+The public training set contains **23,501 frames** at $1280 \times 720$ resolution drawn from **three continuous underwater survey videos** (`video_id` 0, 1, and 2), of which roughly 4,919 frames contain at least one annotated COTS bounding box (with many small targets measuring only $25 \times 25$ to $60 \times 60$ pixels). The hidden test set (~13,000 frames) was served **sequentially frame by frame** through a Kaggle evaluation API, mimicking a live underwater camera feed where the detector sees frame $t$ and past frames $1, \dots, t-1$, never future frames.
+
+Two dataset hazards caught many early competitors off guard:
+
+1. **Temporal leakage in naive splits:** adjacent video frames separated by $1/15\text{ s}$ show the exact same starfish shifted by a few pixels. Splitting randomly by frame—or even splitting by short subsequences inside the same video—leaks near-duplicate reef backgrounds and starfish instances into validation, producing artificially high local scores that fail to predict private-leaderboard generalisation. Reliable cross-validation required **3-fold grouped CV by `video_id`** (holding out an entire reef transect video per fold).
+2. **Train-to-test scale shift:** camera height above the seabed varies with sea swell and reef topography. In the hidden test transects, starfish appeared noticeably smaller on average than in the training videos—a physical domain shift that made input-resolution scaling the single strongest lever in the competition.
+
+## Evaluation metric: recall-weighted micro-F2
+
+From a conservation standpoint, **missing an outbreak starfish (false negative) is far worse than flagging a coral head for a second look (false positive)**. Accordingly, the competition evaluated detections using the **micro-averaged $F_2$ score** averaged across 11 bounding-box IoU thresholds $\tau \in \{0.30, 0.35, \dots, 0.80\}$:
+
+$$
+F_2(\tau) = \frac{5\,\mathrm{TP}(\tau)}{5\,\mathrm{TP}(\tau) + 4\,\mathrm{FN}(\tau) + \mathrm{FP}(\tau)}, \qquad \mathrm{Score} = \frac{1}{11} \sum_{\tau \in \{0.30, \dots, 0.80\}} F_2(\tau).
+$$
+
+<Foundation id="precision-recall-fbeta" />
+
+With $\beta = 2$, a false negative carries $\beta^2 = 4$ times the denominator penalty of a false positive. Consequently, optimal confidence thresholds sit substantially lower (typically `0.15`–`0.30`) than in standard precision-balanced $F_1$ or mAP detection benchmarks, and predicting accurately across tighter IoU thresholds (`0.60`–`0.80`) rewards crisp box localisation around small spiny silhouettes.
+
+## Documented top solution (2nd place: Planté, Ache, Chenglu & AnhMeow)
+
+The 2nd-place team (Matthieu Planté, Mathurin Ache, Chenglu/`snaker`, and AnhMeow; **Private LB `0.737`**, Public LB `0.648`, code at `louis-she/reef-solution`) published a thorough ablation study explaining why simple, carefully scaled **YOLOv5l6** detectors paired with causal frame-to-frame attention tracking beat heavier two-stage detectors and complex multi-object trackers.
+
+### 1. High-resolution training and super-resolution inference
+
+Because small COTS occupy as few as 20 to 40 pixels in raw $1280 \times 720$ frames, standard $640 \times 640$ YOLO downsampling destroys the spiny texture that separates starfish from coral rubble. Scaling up training resolution on `YOLOv5l6` (whose extra P6 feature pyramid level preserves fine spatial detail) produced monotonic validation gains across their video-grouped 3-fold CV:
+
+<Bars
+  data={[
+    ["YOLOv5l6 trained at 1280 px (3-fold video CV F2)", 0.62],
+    ["YOLOv5l6 trained at 1800 px (3-fold video CV F2)", 0.6685],
+    ["YOLOv5l6 trained at 2400 px (3-fold video CV F2)", 0.6865],
+    ["YOLOv5l6 trained at 3200 px (3-fold video CV F2)", 0.6976],
+    ["Single 2400-px model inferred at 4800 px (LB F2)", 0.73],
+    ["Final 4-model ensemble + multi-res WBF + tracking (Private LB)", 0.737]
+  ]}
+  domain={[0.58, 0.75]}
+  highlight={5}
+  caption="Effect of input resolution scaling on 3-fold video-grouped CV and leaderboard F2. Inferring a 2,400-pixel-trained YOLOv5l6 model at 4,800 pixels bridged the train-to-test camera-altitude scale shift, jumping single-model LB F2 to ~0.730 (source: 2nd-place write-up)."
+/>
+
+Inferring a model trained at `2400` pixels at **`4800` pixels** ($2\times$ test-time upscaling) pushed a single model from `~0.60` to **`~0.730` LB**—compensating directly for smaller apparent starfish sizes in the hidden test transects. Notably, the team warned that extreme inference upscaling did *not* reflect cleanly on local CV because local training videos lacked the same scale reduction, demonstrating why domain inspection of test-set scale distribution mattered alongside CV.
+
+### 2. Training hygiene: 0% background frames and 90° rotation
+
+Three controlled training findings ran counter to generic COCO detection recipes:
+
+- **0% background-only frames beat 10% background frames:** training exclusively on frames containing at least one annotated starfish yielded higher $F_2$ than mixing in empty reef frames. Because every positive frame already consists of >98% reef coral background around the small bounding boxes, adding empty frames diluted positive gradients under the recall-heavy $F_2$ objective.
+- **Random $90^\circ$ rotations (`rotate90`) gained `+0.02` CV and LB:** underwater top-down tow-camera imagery has no fixed horizon, and COTS are radially symmetric. Exact $90^\circ$ rotations preserve axis-aligned bounding boxes without inflating box corners (unlike arbitrary-angle rotations that bloat tight boxes around small targets).
+- **Moderate augmentation over aggressive colour distortion:** heavy underwater colour jitter erases the subtle purplish-brown chromatic contrast of COTS against bleached or algal-covered coral (an observation later independently confirmed in the 2026 `HiFi-Det` paper).
+
+### 3. Causal attention-area temporal tracking (+0.01 CV and LB)
+
+Standard multi-object trackers (such as SORT or Norfair) often struggled on the reef videos because sudden camera motion from ocean surge displaced boxes unpredictably, causing hallucinated Kalman predictions to hurt precision at high IoU thresholds. The 2nd-place team replaced full trajectory extrapolation with a minimalist **causal attention-area booster**:
+
+1. Collect all predicted boxes $B_t$ at frame $t$ whose confidence exceeds an anchor threshold $T = 0.15$; mark these boxes as the **attention area** for frame $t + 1$.
+2. On frame $t + 1$, inspect all candidate boxes with raw confidence $> 0.01$. Any candidate whose IoU with an anchor box from frame $t$ exceeds `0.50` receives a fixed confidence boost $S = 0.10$ before final confidence filtering.
+
+```python title="Causal attention-area confidence boosting (Nolad illustration of 2nd-place tracking rule)"
+# Anchor high-confidence detections from frame t (T = 0.15)
+attention_boxes = [box for box, score in prev_preds if score > 0.15]
+
+boosted_preds = []
+for box, score in curr_preds:
+    if score > 0.01 and any(iou(box, anchor) > 0.50 for anchor in attention_boxes):
+        score = min(1.0, score + 0.10)  # S = 0.10 causal boost
+    if score >= final_threshold:
+        boosted_preds.append((box, score))
+```
+
+<Source href="https://www.kaggle.com/competitions/tensorflow-great-barrier-reef/writeups/2nd-solution-yolov5">
+  2nd-place write-up (Planté, Ache, Chenglu & AnhMeow) — postprocessing/tracking section
+</Source>
+
+Because this rule never invents a bounding box where the detector saw nothing—it only rescues genuine low-confidence sightings corroborated by the immediately preceding frame—it avoided Kalman-filter drift while delivering a reliable **`+0.01` gain on both CV and leaderboard**.
+
+<Pipeline
+  steps={[
+    { tag: "Train", title: "4× YOLOv5l6 (video CV)", detail: "0% background frames, random rotate90, high-res training (2400–3200 px)" },
+    { tag: "Infer", title: "11-pass multi-scale TTA", detail: "Multi-resolution (up to 4800 px) + rotation passes on each incoming frame" },
+    { tag: "Fuse", title: "Weighted Boxes Fusion", detail: "Merge overlapping predictions across models and scales into consensus boxes" },
+    { tag: "Track", title: "Attention-area boost", detail: "Prev-frame boxes (conf > 0.15) boost next-frame boxes (IoU > 0.5) by +0.10" }
+  ]}
+  caption="2nd-place inference pipeline running sequentially over ~13,000 underwater video frames (Private LB 0.737)."
+/>
+
+## Post-competition research and edge deployability
+
+The CSIRO Great Barrier Reef dataset became the primary public benchmark for underwater small-object ecological monitoring. Subsequent peer-reviewed studies directly addressed the deployment gap between Kaggle's heavy 4,800-pixel ensemble and field vessels:
+
+- **Onboard edge deployment (Li et al.):** deployed Scaled-YOLOv4 with TensorRT optimisation on an **NVIDIA Jetson Xavier** for live manta-tow surveys, achieving **2 to 22 FPS** (at $F_2 = 0.52\text{–}0.56$) depending on resolution and frame skipping.
+- **High-resolution P2 pyramid and wavelet backbones (HiFi-Det, 2026; YOLOv7-CHS, 2023):** adding a dedicated stride-4 (`P2`) small-object detection head preserves tiny starfish detail at $1920 \times 1920$ resolution without needing 4,800-pixel upscaling, pushing single-model accuracy on the public benchmark to `81.02% F2` (`87.54% mAP@50`) within 3% of a lightweight YOLO11s parameter budget.
+
+For marine conservation teams deploying today, the transferable lesson from the competition is architectural: validate strictly across *separate reef transects* (`video_id`), preserve small-target resolution (via stride-4 detection heads or altitude-matched crops), keep causal frame-to-frame confidence boosting, and verify detector licence compatibility (Apache-2.0/MIT alternatives if avoiding YOLOv5's GPL-3.0).

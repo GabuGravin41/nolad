@@ -1,0 +1,230 @@
+---
+slug: google-research-identify-contrails-reduce-global-warming
+title: "Google Research Identify Contrails (2023)"
+shortTitle: Identify Contrails
+kaggleSlug: google-research-identify-contrails-reduce-global-warming
+kaggleUrl: https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming
+year: 2023
+dates: { start: "2023-05-09", end: "2023-08-09" }
+host: Google Research and MIT Laboratory for Aviation and the Environment
+domain: earth-climate-energy
+dataTypes: [images, video]
+taskTypes: [segmentation]
+field: Atmospheric remote sensing
+modality: [geostationary infrared satellite imagery (GOES-16 ABI)]
+tasks: [semantic segmentation, spatiotemporal segmentation]
+techniques:
+  - semantic-segmentation
+  - 2-5d-slices
+  - unet
+  - vision-transformers
+  - soft-labels
+  - segmentation-losses
+  - domain-augmentation
+  - ensembling
+  - tta
+  - threshold-tuning
+metric:
+  name: Global Dice coefficient
+  summary: "Pixel-level Dice coefficient computed across all pixels of all test scenes pooled into a single confusion matrix rather than averaged per image."
+constraints: { runtime: "9 h", hardware: "1 × NVIDIA P100 or 2 × T4 (Kaggle)", internet: false, other: "Code competition with hidden test scenes from GOES-16." }
+summary: "The competition asked participants to segment linear aircraft condensation trails (contrails) in geostationary GOES-16 infrared satellite sequences. The winning solution corrects a 0.5-pixel label alignment shift discovered in the ground-truth masks, trains high-resolution MaxViT U-Net models on soft annotator consensus targets, and pairs them with a four-panel temporal vision transformer. The ensemble achieved 0.72432 global Dice on the private leaderboard."
+winningIdea: "The human-annotated contrail masks were shifted by half a pixel on the original 256 × 256 grid, which silently degraded flip and rotation augmentations. Resampling the input with a +0.5-pixel offset restored exact geometric symmetry, and pairing a 1024 × 1024 MaxViT U-Net with a four-frame tiled vision transformer captured both fine linear edges and ten-minute contrail evolution."
+solutions:
+  - rank: 1
+    team: Jun Koda
+    members: [{ name: "Jun Koda", handle: "junkoda" }]
+    writeup: https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/discussion/430618
+    code:
+      - { label: "Training and inference repository (MIT)", url: "https://github.com/junkoda/kaggle_contrails_solution" }
+      - { label: "Submission notebook", url: "https://www.kaggle.com/code/junkoda/contrails-submit" }
+deployability:
+  score: 4
+  verdict: "The winning code is MIT-licensed, runs offline on standard GPUs, and operates directly on operational GOES-16 infrared brightness temperatures. Training requires substantial GPU time (~30 hours per fold on an A100), and operational flight-routing deployment still requires matching detected masks to ADS-B aircraft trajectories and wind fields."
+  inference: "Runs comfortably within the 9-hour Kaggle GPU budget for the full hidden test set; a single 256 × 256 scene (upsampled to 1024 × 1024) evaluates in under one second on a single GPU."
+  models: "Two architecture families: unet1024 (MaxViT-Tiny encoder with U-Net decoder, 1024 × 1024 input) and vit4 (MaxViT-Tiny over a 2 × 2 temporal tile of four 512 × 512 frames). The winning submission used 2 folds of each family (4 models total)."
+  training: "Approximately 30 hours per fold on an NVIDIA A100 40 GB GPU; a 5-fold set takes roughly 150 A100-hours per architecture."
+  externalData: "None. Pretrained ImageNet-1k MaxViT backbones from timm only."
+  licences:
+    code: "MIT licence (junkoda/kaggle_contrails_solution)."
+    data: "OpenContrails dataset released publicly by Google Research on Google Cloud Storage."
+    weights: "Not bundled directly in the repository; reproducible from the public training scripts."
+  risks:
+    - "The 0.5-pixel shift is a property of the OpenContrails rasterisation pipeline; applying the same offset to a different satellite reprojection without checking alignment would introduce a half-pixel bias."
+    - "GOES-16 covers the Americas at roughly 2 km nadir resolution. Transferring to European (Meteosat/SEVIRI or MTG) or Asian (Himawari) geostationary sensors requires accounting for sensor-specific spectral response functions and viewing angles."
+    - "Detecting contrails in satellite imagery is only half of contrail avoidance; attributing each contrail to a specific flight requires combining masks with ADS-B tracks and atmospheric wind-advection models."
+related:
+  - leap-atmospheric-physics-ai-climsim
+  - vesuvius-challenge-ink-detection
+  - hubmap-organ-segmentation
+  - uw-madison-gi-tract-image-segmentation
+dataLinks:
+  - { label: "Kaggle competition data", url: "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/data" }
+papers:
+  - { label: "Ng et al. (2023) OpenContrails: Benchmarking Contrail Detection on GOES-16 ABI", url: "https://arxiv.org/abs/2304.02122" }
+  - { label: "Wang (2023) Combining UPerNet and ConvNeXt for Contrails Identification", url: "https://arxiv.org/abs/2310.04808" }
+  - { label: "Nobel et al. (2024) SegX-Net for contrail detection (PLOS ONE)", url: "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0298160" }
+priority: 27
+status: complete
+updated: "2026-12-09"
+---
+
+## Problem and climate context
+
+Commercial aviation warms the climate through two distinct mechanisms: long-lived carbon dioxide emissions from fuel combustion and short-lived condensation trails (contrails) formed when hot, humid jet exhaust mixes with cold, ice-supersaturated air at cruising altitudes (roughly 8 to 12 km). Water vapour condenses onto soot and aerosol particles and freezes into linear ice clouds. While most contrails dissipate within minutes, persistent contrails can spread into artificial cirrus sheets that last for hours. At night—and over bright surfaces during the day—these high-altitude ice clouds trap outgoing long-wave infrared radiation more strongly than they reflect incoming sunlight. Climate assessments estimate that the net radiative forcing of contrail cirrus is of the same order of magnitude as aviation's cumulative $\mathrm{CO_2}$ forcing.
+
+Because ice-supersaturated atmospheric layers are typically only a few hundred metres thick, small altitude adjustments (on the order of 600 m) can prevent persistent contrail formation on a small fraction of flights responsible for most contrail warming. Validating weather-forecast models that predict where contrails will form requires automated, large-scale detection of real contrails in geostationary satellite imagery. Google Research and the MIT Laboratory for Aviation and the Environment released the OpenContrails dataset from the GOES-16 Advanced Baseline Imager (ABI) and hosted this competition to push pixel-level contrail segmentation beyond the initial DeepLabV3 baseline.
+
+<MediaFigure
+  src="/images/reports/contrails-modis.jpg"
+  alt="MODIS satellite photograph showing linear white aircraft contrails crisscrossing clouds over the Mid-Atlantic United States"
+  caption="Linear aircraft contrails visible from space over the Mid-Atlantic United States, captured by NASA's Aqua MODIS instrument. Geostationary satellites such as GOES-16 monitor similar corridors every 10 minutes at ~2 km infrared resolution, where young contrails appear only a few pixels wide."
+  credit="NASA Goddard Space Flight Center / MODIS Rapid Response Team"
+  license="Public domain"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Contrails_over_the_Mid-Atlantic_United_States_(MODIS).jpg"
+/>
+
+## Data and sensor physics
+
+Each example in the dataset is a short geostationary satellite sequence covering a $256 \times 256$ pixel patch (approximately $512 \times 512\text{ km}$ at $2\text{ km}$ ground sampling) across **8 consecutive time steps** spaced 10 minutes apart ($t = 0, 1, \dots, 7$). Only the middle frame at $t = 4$ carries a ground-truth segmentation mask; frames $t = 0, \dots, 3$ show the 40 minutes leading up to the target frame, and $t = 5, 6, 7$ show the 30 minutes afterward. Because freshly formed contrails appear suddenly as sharp lines and drift or shear with upper-tropospheric winds—whereas natural cirrus evolves more slowly—temporal context separates linear contrails from filamentous natural clouds.
+
+Rather than visible-light RGB images (which disappear at night), GOES-16 ABI provides **9 thermal infrared channels** (bands 08 through 16, spanning wavelengths from $6.2\,\mu\mathrm{m}$ to $13.3\,\mu\mathrm{m}$) recorded as brightness temperatures in Kelvin. Following operational meteorology and the OpenContrails baseline (Ng et al., 2023), competitors constructed the standard **ash false-colour composite** from three thermal bands:
+
+- **Red channel:** $T_{15} - T_{14}$ ($12.3\,\mu\mathrm{m} - 11.2\,\mu\mathrm{m}$), normalised over $[-4,\; 2]\text{ K}$. Thin ice crystals absorb differently at $12.3\,\mu\mathrm{m}$ and $11.2\,\mu\mathrm{m}$, making young contrails stand out from thick water clouds.
+- **Green channel:** $T_{14} - T_{11}$ ($11.2\,\mu\mathrm{m} - 8.4\,\mu\mathrm{m}$), normalised over $[-4,\; 5]\text{ K}$, which isolates cloud phase and optical thickness.
+- **Blue channel:** $T_{14}$ ($11.2\,\mu\mathrm{m}$), normalised over $[243,\; 303]\text{ K}$, encoding cloud-top temperature so high cold cirrus separates from warm lower clouds and land.
+
+<Deep title="Annotation protocol and soft consensus masks" kind="domain">
+
+Each training scene in OpenContrails was labelled independently by four human annotators shown the ash-RGB animation plus auxiliary flight-density guidance. Annotators followed four strict criteria documented by Ng et al. (2023): a labelled contrail had to contain at least 10 pixels, reach an aspect ratio of at least $3:1$ at some point in its life, appear suddenly or enter from the frame boundary, and persist for at least two frames.
+
+The competition provided both the **majority-vote binary mask** (`human_pixel_masks.npy`, where a pixel is 1 if more than half of annotators marked it) and the **individual annotator masks** (`human_individual_masks.npy`) for the training set. Averaging the individual annotator masks produces a continuous soft target $y \in \{0, 0.25, 0.5, 0.75, 1.0\}$ (or $k/R$ for $R$ labellers). Because human labellers disagree most strongly along the 1-pixel edges of faint contrails, training with binary cross-entropy against the soft annotator mean preserves boundary uncertainty and improves calibration.
+
+</Deep>
+
+## Metric: global Dice coefficient
+
+Submissions were evaluated by the **global Dice coefficient** computed over every pixel of the entire test set concatenated into two giant binary vectors $X$ (predicted) and $Y$ (ground truth):
+
+$$
+\mathrm{Global\ Dice}(X, Y) = \frac{2\,|X \cap Y|}{|X| + |Y|} = \frac{2\sum_{n, i, j} \hat{y}_{n,i,j}\,y_{n,i,j}}{\sum_{n,i,j} \hat{y}_{n,i,j} + \sum_{n,i,j} y_{n,i,j}}.
+$$
+
+<Foundation id="dice-and-overlap" />
+
+Computing Dice globally rather than averaging per-image Dice changes two practical decisions:
+
+1. **No empty-mask cliff:** under per-image Dice, predicting a single false-positive pixel on an empty frame drops that frame's score from 1.0 to 0.0. Under global Dice, a single false-positive pixel simply adds 1 to the denominator $|X| + |Y|$ across millions of pixels. Consequently, global Dice is smooth with respect to empty scenes and favours calibrated probability thresholding rather than brittle empty-scene classifiers.
+2. **Global threshold optimisation:** the optimal probability threshold $\tau^*$ depends on the global precision–recall balance across the entire dataset rather than on image-level positives, and correlates directly with out-of-fold global Dice.
+
+## The half-pixel alignment discovery
+
+Early in the competition, participants noticed an unexpected anomaly: standard **90-degree rotation and flip data augmentations degraded validation Dice** on a problem whose physics is rotationally symmetric in the horizontal plane. Satellite imagery of contrails has no privileged "up" direction; flipping an image horizontally or vertically should preserve the label exactly.
+
+Investigation by competitors—including the eventual winner Jun Koda (`junkoda`)—traced the failure to a **0.5-pixel spatial offset** between the $256 \times 256$ infrared arrays and the rasterised ground-truth contrail masks. When an image–mask pair shifted by $(\Delta x, \Delta y) = (+0.5, +0.5)$ pixels is flipped or rotated by $180^\circ$, the offset reverses sign to $(-0.5, -0.5)$, introducing a full **1-pixel misalignment** between the augmented image and mask. Because young contrails in GOES-16 imagery are often only 2 to 3 pixels wide, a 1-pixel error halves the overlap between prediction and ground truth.
+
+<Diagram
+  id="contrails-pixel-shift"
+  caption="Left: the +0.5-pixel offset between GOES-16 brightness-temperature pixels and rasterised labels, corrected by resampling on a shifted coordinate grid before augmentation. Right: the four-panel temporal tiling (vit4) that packs frames t = 1..4 at 512 × 512 each into one 1024 × 1024 image for global self-attention."
+/>
+
+Jun Koda corrected the alignment directly during resampling by shifting the sampling coordinates in PyTorch's `F.grid_sample` by `offset / 128` (since $256$ pixels span the normalised coordinate interval $[-1, 1]$, one pixel equals $2/256 = 1/128$):
+
+```python title="src/unet1024/grid.py"
+def create_grid(nc: int, offset=0.5) -> torch.Tensor:
+    """
+    Create xy values of nc x nc grid
+    offset (float): offset in units of original 256 x 256 image
+                    offset 0 and nc 256 give identity mapping
+                    Use offset 0.5 for shifted contrail label
+    Returns: grid (Tensor)
+      grid points in [-1, 1] for torch grid_sample()
+    """
+    grid = np.zeros((nc, nc, 2), dtype=np.float32)
+    for ix in range(nc):
+        for iy in range(nc):
+            grid[ix, iy, 1] = -1 + 2 * (ix + 0.5) / nc + offset / 128
+            grid[ix, iy, 0] = -1 + 2 * (iy + 0.5) / nc + offset / 128
+    grid = torch.from_numpy(grid).unsqueeze(0)
+    return grid
+```
+
+<Source href="https://github.com/junkoda/kaggle_contrails_solution/blob/main/src/unet1024/grid.py">
+  junkoda/kaggle_contrails_solution — src/unet1024/grid.py
+</Source>
+
+With `offset = 0.5` applied when upsampling the $256 \times 256$ infrared image to $1024 \times 1024$, the image and mask share the exact same pixel centres. Full dihedral symmetry ($D_4$: 4 rotations $\times$ horizontal flip) immediately became a reliable validation gain instead of a regression, and the same exact coordinate shift had to be inverted or matched consistently at test time.
+
+<Deep title="Why sub-pixel resampling works cleanly on bilinear grids" kind="math">
+
+In PyTorch's `grid_sample(..., align_corners=False)`, pixel index $i \in \{0, \dots, N-1\}$ on an $N \times N$ image sits at normalised coordinate
+
+$$
+u_i = -1 + \frac{2\,(i + 0.5)}{N}.
+$$
+
+Adding $\delta / (N/2) = 2\delta / N$ shifts the sampling grid by $\delta$ pixels in the original $N \times N$ frame. For $N = 256$ and $\delta = 0.5$, the shift is $+0.5 / 128$. If the label mask was rasterised on pixel corners rather than pixel centres (an off-by-half-pixel convention common in geospatial reprojection libraries such as GDAL vs OpenCV), resampling the continuous brightness-temperature field at $u_i + 0.5/128$ aligns every contrail ridge directly beneath its annotation without blurring the discrete binary label mask.
+
+</Deep>
+
+## Winning solution architecture (Jun Koda, 1st place)
+
+Jun Koda's 1st-place solution combines two complementary high-resolution architecture families built around the `maxvit_tiny_tf_512.in1k` hybrid convolutional-and-attention backbone (`timm`), trained with binary cross-entropy against soft annotator consensus targets (`annotation_mean`).
+
+<Pipeline
+  steps={[
+    { tag: "Preprocess", title: "Ash-RGB + 0.5 px shift", detail: "Convert bands 11, 14, 15 to false-colour RGB and resample with +0.5 px offset" },
+    { tag: "Model A", title: "unet1024 (MaxViT U-Net)", detail: "Single target frame t = 4 upsampled to 1024 × 1024 → 512 × 512 mask" },
+    { tag: "Model B", title: "vit4 (4-frame tiled)", detail: "Frames t = 1, 2, 3, 4 tiled as 2 × 2 grid (1024 × 1024) + asym_conv head" },
+    { tag: "Blend", title: "2+2 fold ensemble + TTA", detail: "Average probabilities across folds, threshold for global Dice (0.72432)" }
+  ]}
+  caption="Winning pipeline of Jun Koda (1st place, Private LB 0.72432)."
+/>
+
+### 1. High-resolution spatial U-Net (`unet1024`)
+
+Even though raw GOES-16 inputs are only $256 \times 256$, standard ImageNet backbones downsample by stride 4 in the stem and stride 32 at the bottleneck, reducing a 2-pixel-wide contrail to sub-pixel width before deep layers can trace its linearity. Upsampling the ash-RGB image $4\times$ to **$1024 \times 1024$** via the shifted `grid_sample` allows the pretrained `maxvit_tiny_tf_512.in1k` encoder to apply its full multi-axis attention (local block attention + global grid attention) while preserving crisp contrail geometry. The U-Net decoder outputs a $512 \times 512$ mask (supervised against bilinearly resized soft labels) and downsamples predictions back to $256 \times 256$ at evaluation.
+
+### 2. Temporal 4-panel Vision Transformer (`vit4`)
+
+Purely single-frame models struggle when a stationary cirrus filament mimics a contrail. Rather than introducing a heavy 3D video encoder from scratch, Jun Koda constructed `vit4`: four consecutive $512 \times 512$ ash-RGB frames ($t = 1, 2, 3, 4$) are concatenated spatially into a single $2 \times 2$ panel image of size $1024 \times 1024$. Because MaxViT combines local block attention with global dilated grid attention, every patch in panel $t = 4$ attends directly to the corresponding spatial coordinates in panels $t = 1, 2, 3$ using pretrained 2D weights without any architectural surgery on the encoder. An asymmetric stride-2 convolution module (`asym_conv`) in the decoder collapses the $2 \times 2$ panel grid down to the single $512 \times 512$ output mask for $t = 4$.
+
+### 3. Training recipe and ablation results
+
+Both architectures were trained with standard **binary cross-entropy loss** against the soft annotator-average masks (using all 4 human labellers rather than thresholded majority votes), AdamW with cosine learning-rate decay, and geometric augmentations enabled by the 0.5-pixel alignment correction. Notably, Jun Koda verified that a compact 4-model ensemble (2 folds of `unet1024` + 2 folds of `vit4`) actually slightly outperformed the full 10-model (5+5 fold) ensemble on the private leaderboard (`0.72432` vs `0.72420`), showing that architectural diversity between spatial high-resolution (`unet1024`) and temporal cross-frame attention (`vit4`) carried more value than additional fold averaging.
+
+<Bars
+  data={[
+    ["OpenContrails DeepLabV3 baseline (Ng et al. 2023, val)", 0.659],
+    ["Single unet1024 + vit4 ensemble (5+5 folds, private)", 0.7242],
+    ["Winning 2+2 fold ensemble (unet1024 + vit4, private)", 0.72432]
+  ]}
+  domain={[0.62, 0.74]}
+  highlight={2}
+  caption="Global Dice comparison between the published OpenContrails baseline and Jun Koda's winning private-leaderboard submissions (source: Ng et al. 2023; Jun Koda write-up)."
+/>
+
+## Other top solutions and shared lessons
+
+Across the top leaderboard teams (including 2nd place DIT, 3rd place Preferred Contrail, and 4th place KDL), four findings converged independently:
+
+- **Resolving the 0.5-pixel shift was universal among top teams.** Teams that trained at $512 \times 512$ or $1024 \times 1024$ with shifted resampling saw immediate gains from dihedral flip/rotation augmentations and test-time augmentation.
+- **Hybrid CNN–Transformer encoders (`MaxViT`, `CoAtNet`, `ConvNeXt`) dominated pure CNNs.** Contrails are thin, straight structures spanning 20 to 150 pixels across clutter; global attention (MaxViT grid attention) or large-kernel convolutions capture long-range collinearity that small $3 \times 3$ receptive fields miss.
+- **Soft annotator targets beat hard majority masks.** Training with BCE on the continuous mean of individual annotator masks gave smoother gradients and higher global Dice than training on binary masks with pure Dice loss alone.
+- **Temporal context mattered most for faint, ageing contrails.** Approaches ranged from 3D/2.5D channel stacking of frame differences ($t - t_4$) to `vit4`'s spatial 2×2 tiling and recurrent temporal fusion across all 8 frames (`t = 0..7`, including future frames `t = 5, 6, 7` which were available in the competition because contrail verification happens offline rather than in real-time cockpit displays).
+
+<Callout kind="caution" title="Future frames in offline verification vs real-time routing">
+
+The OpenContrails task supplied three frames *after* the labelled timestamp ($t = 5, 6, 7$, up to 30 minutes later). That setting matches offline climate verification and forecast-model calibration, where satellite imagery is analysed hours after flights pass. A real-time air-traffic control alert system cannot wait 30 minutes for future frames; models like `vit4` that use only causal frames ($t = 1, 2, 3, 4$) transfer directly to near-real-time monitoring without modification.
+
+</Callout>
+
+## Deployability assessment
+
+The winning system is well suited to operational climate-science pipelines. Both `unet1024` and `vit4` rely on standard `timm` MaxViT encoders, MIT-licensed PyTorch code, and operational GOES-16 ABI Level-1b brightness temperatures that NOAA broadcasts continuously every 10 minutes over the Western Hemisphere. Because `vit4` uses only past-and-present frames ($t = 1..4$), it introduces zero future-frame latency.
+
+Three engineering constraints remain before end-to-end deployment in airline contrail-avoidance trials:
+
+1. **Compute cost for retraining:** upsampling every scene to $1024 \times 1024$ drove training time to roughly 30 hours per fold on an A100 40 GB GPU. Knowledge distillation into a lighter $512 \times 512$ student or mixed-precision TensorRT export cuts inference cost for continental-scale full-disk scanning.
+2. **Coordinate-convention verification:** any deployment on newly reprojected GOES-16, Meteosat, or Himawari tiles must verify whether pixel centres or pixel corners define the geospatial transform rather than blindly applying `offset = 0.5`.
+3. **Downstream flight attribution:** identifying contrail pixels is the input to contrail-to-flight matching (as later benchmarked by Geraedts et al., 2024 and Sarna et al., 2025), which requires combining segmentation masks with ADS-B trajectories and wind-advection fields.

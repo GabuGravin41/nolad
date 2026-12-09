@@ -74,7 +74,7 @@ dataLinks:
   - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/isic-2024-challenge/data" }
   - { label: "ISIC archive and isic-cli", url: "https://github.com/ImageMarkup/isic-cli" }
 priority: 4
-updated: "2026-09-29"
+updated: "2026-12-09"
 ---
 
 ## Clinical background
@@ -82,6 +82,16 @@ updated: "2026-09-29"
 Melanoma is the most dangerous common skin cancer. When found early it can usually be removed by excision; when found late it can spread and is often fatal. Basal cell and squamous cell carcinomas are more common and less often lethal, but also require treatment.
 
 Dermatologists examine suspicious lesions with a dermatoscope, a magnifier with polarised light that shows pigment structures beneath the surface of the skin. Earlier ISIC challenges used dermoscopic images. The 2024 challenge concerned triage before a dermatologist is involved: the competition description states the aim of identifying malignant lesions in primary care and non-clinical settings, including for underserved populations, where dermoscopy is not available. For that purpose a model has to work from images of lower quality than dermoscopic images.
+
+<MediaFigure
+  src="/images/reports/melanoma-dermoscopy.jpg"
+  alt="Dermoscopic image of a superficial spreading melanoma in situ showing asymmetric pigment network, irregular borders, and colour variation"
+  caption="Reference dermoscopic view of a superficial spreading melanoma in situ illustrating asymmetry, irregular borders, and colour variegation. Unlike high-magnification dermoscopy, ISIC 2024 evaluated much lower-resolution 15 × 15 mm total-body photography tiles, making patient-relative metadata ('ugly duckling' features) decisive alongside image models."
+  credit="Braga et al. (PLOS ONE)"
+  license="CC BY 4.0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Superficial_spreading_melanoma_in_situ_on_dermoscopy.jpg"
+  maxWidth={500}
+/>
 
 <Deep title="The ugly duckling sign" kind="domain">
 

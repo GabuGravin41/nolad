@@ -53,6 +53,8 @@ site's Method page. MDX components available in reports:
 | --- | --- |
 | `<Deep title kind="math\|code\|domain\|detail\|scratch">` | Collapsible depth section |
 | `<Foundation id="…" />` | Embed a first-principles block from `foundations/` |
+| `<Diagram id="…" caption credit />` | Custom theme-aware SVG diagram from `apps/web/src/components/figures/` |
+| `<MediaFigure src alt caption credit license sourceUrl />` | Open-licensed reference image from `apps/web/public/images/reports/` with attribution |
 | `<Pipeline steps={[{tag, title, detail}]} caption />` | Stage diagram |
 | `<Plot series={[{fn, params, label}]} x y xLabel yLabel />` | Function plot (see `apps/web/src/components/mdx/Plot.tsx` for `fn` names) |
 | `<Bars data={[[label, value]]} domain highlight />` | Ablation and comparison bars |
@@ -66,8 +68,10 @@ source; no rhetorical questions or announcements of what the text will do.
 
 ## Licences
 
-Nolad's own text and diagrams: CC BY 4.0. Site code: MIT. Competition data, solution code and weights remain under
-their owners' licences, stated in each report.
+Nolad's own text and diagrams: CC BY 4.0. Site code: MIT. Reference photographs and micrographs in
+`apps/web/public/images/reports/` are open-licensed (Public Domain, CC0, CC BY, or CC BY-SA) from external
+scientific repositories, never from competition datasets, with author, licence and source link in each caption.
+Competition data, solution code and weights remain under their owners' licences, stated in each report.
 
 ## Contact
 

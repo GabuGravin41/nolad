@@ -1,0 +1,42 @@
+---
+id: matthews-correlation-coefficient
+title: "Matthews correlation coefficient (MCC)"
+kind: math
+summary: "Defines the Matthews correlation coefficient from the binary confusion matrix, shows its equivalence to the Pearson correlation of two binary vectors, and derives its sensitivity to class imbalance and threshold choice."
+---
+
+### Definition
+
+Given a binary confusion matrix with true positives $\mathrm{TP}$, true negatives $\mathrm{TN}$, false positives $\mathrm{FP}$ and false negatives $\mathrm{FN}$, the Matthews correlation coefficient (MCC) is
+
+$$
+\mathrm{MCC} = \frac{\mathrm{TP}\,\mathrm{TN} - \mathrm{FP}\,\mathrm{FN}}{\sqrt{(\mathrm{TP} + \mathrm{FP})(\mathrm{TP} + \mathrm{FN})(\mathrm{TN} + \mathrm{FP})(\mathrm{TN} + \mathrm{FN})}}.
+$$
+
+The score lies in $[-1, +1]$: $+1$ denotes perfect prediction, $0$ denotes random or constant prediction, and $-1$ denotes complete inversion. If any factor in the denominator is zero—for instance, if a model predicts the negative class for every example—the convention sets $\mathrm{MCC} = 0$.
+
+### Equivalence to Pearson correlation
+
+Let $y_i \in \{0, 1\}$ be the ground truth and $\hat{y}_i \in \{0, 1\}$ the binary prediction over $N$ examples, with positive prevalence $\bar{y} = (\mathrm{TP} + \mathrm{FN})/N$ and predicted positive rate $\bar{\hat{y}} = (\mathrm{TP} + \mathrm{FP})/N$. The sample covariance between $y$ and $\hat{y}$ is
+
+$$
+\mathrm{Cov}(y, \hat{y}) = \frac{\mathrm{TP}}{N} - \bar{y}\,\bar{\hat{y}} = \frac{\mathrm{TP}\,\mathrm{TN} - \mathrm{FP}\,\mathrm{FN}}{N^2}.
+$$
+
+Dividing by the product of the two Bernoulli standard deviations $\sqrt{\bar{y}(1 - \bar{y})\,\bar{\hat{y}}(1 - \bar{\hat{y}})}$ cancels $N^2$ and recovers the confusion-matrix formula above. MCC is therefore the Pearson correlation coefficient between binary labels and binary predictions.
+
+<Deep title="Behaviour under severe class imbalance" kind="math">
+
+In rare-event detection such as sports contact detection, positives represent roughly $1\%$ to $2\%$ of all rows, so $\mathrm{TN} \gg \mathrm{TP}, \mathrm{FP}, \mathrm{FN}$. Dividing numerator and denominator by $\mathrm{TN}$ and letting $\mathrm{TN} \to \infty$ gives the rare-event approximation
+
+$$
+\mathrm{MCC} \approx \frac{\mathrm{TP}}{\sqrt{(\mathrm{TP} + \mathrm{FP})(\mathrm{TP} + \mathrm{FN})}} = \sqrt{P \cdot R},
+$$
+
+the geometric mean of precision $P$ and recall $R$ (the Fowlkes–Mallows index). Unlike accuracy—which stays near $99\%$ for an all-zero predictor—MCC drops to $0$ if either precision or recall collapses. Unlike $F_1 = 2PR/(P+R)$, which is the harmonic mean of $P$ and $R$, MCC remains symmetric when positives and negatives are swapped and penalises both over-prediction and under-prediction across regimes.
+
+</Deep>
+
+### Thresholding across subpopulations
+
+Because MCC depends on hard binary decisions rather than probabilities, a well-calibrated probabilistic classifier still requires threshold tuning on out-of-fold predictions. When a dataset mixes regimes with different base rates or signal-to-noise ratios—such as player-to-player contact versus player-to-ground contact—choosing one threshold per regime can raise global MCC over a single shared threshold, provided the thresholds are fitted strictly on out-of-fold predictions.

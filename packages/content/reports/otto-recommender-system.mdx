@@ -1,0 +1,176 @@
+---
+slug: otto-recommender-system
+title: "OTTO Multi-Objective Recommender System (2022–23)"
+shortTitle: OTTO Recommender System
+kaggleSlug: otto-recommender-system
+kaggleUrl: https://www.kaggle.com/competitions/otto-recommender-system
+year: 2023
+dates: { start: "2022-11-01", end: "2023-01-31" }
+host: OTTO (Otto GmbH & Co KG)
+domain: business-operations
+dataTypes: [tabular, time-series, networks]
+taskTypes: [retrieval-matching]
+field: E-commerce session-based recommendation
+modality: [anonymised click, cart, and order event streams]
+tasks: [multi-objective candidate retrieval, learning-to-rank]
+techniques:
+  - retrieval-and-ranking
+  - tabular-learning
+  - gradient-boosting
+  - transformers
+  - imbalance-handling
+  - ensembling
+  - leaderboard-discipline
+metric:
+  name: Weighted multi-objective Recall@20
+  summary: "Weighted sum of micro-averaged Recall@20 across three user actions: 0.10 × Recall@20(clicks) + 0.30 × Recall@20(carts) + 0.60 × Recall@20(orders)."
+constraints: { runtime: "Offline CSV submission", hardware: "Unrestricted (competitors used 1–4 GPUs + high-RAM CPU nodes)", internet: true, other: "12 million real sessions and 216+ million events across 1.86 million products." }
+summary: "The competition asked participants to predict the next clicks, cart additions and orders in truncated real-world e-commerce sessions across a catalogue of 1.86 million products. The winning two-stage pipeline combines multi-hop co-visitation matrices with a neural session retriever trained via top-k hard-negative cosine cross-entropy to generate ~1,200 candidates per session, then ranks them with nine LightGBM rankers to reach 0.605 weighted Recall@20. OTTO's recommendation engineering team subsequently adopted the winner's top-k negative sampling directly into their production TRON Transformer (RecSys 2023), reporting +18.14% click-through rate and +23.85% add-to-carts in a live A/B test."
+winningIdea: "In a 1.86-million-item catalogue, standard random negative sampling wastes neural retriever gradients on irrelevant items. Training a session-embedding retriever with top-k hard-negative cosine-similarity cross-entropy lifted Stage 1 candidate recall by +0.005 on top of multi-hop co-visitation matrices, and ranking ~1,200 candidates per session with action-specific LightGBM rankers unified all three commercial objectives."
+solutions:
+  - rank: 1
+    team: mrkmakr
+    members: [{ name: "mrkmakr", handle: "mrkmakr" }]
+    writeup: https://www.kaggle.com/competitions/otto-recommender-system/discussion/384022
+    code:
+      - { label: "1st-place repository (MIT)", url: "https://github.com/mrkmakr/OTTO-Multi-Objective-Recommender-System" }
+  - rank: 2
+    team: "2nd place team"
+    writeup: https://www.kaggle.com/competitions/otto-recommender-system/discussion/382839
+    note: "Demonstrated 40× preprocessing speedup with Polars, TreeLite inference, Word2Vec + ProNE graph embeddings, and CatBoost/LightGBM/XGBoost blending."
+  - rank: 3
+    team: "Chris Deotte, Theo Viel & teammates"
+    members:
+      - { name: "Chris Deotte", handle: "cdeotte" }
+      - { name: "Theo Viel", handle: "theoviel" }
+    writeup: https://www.kaggle.com/competitions/otto-recommender-system/discussion/383013
+    code:
+      - { label: "3rd-place repository", url: "https://github.com/TheoViel/kaggle_otto_rs" }
+    note: "GPU-accelerated RAPIDS cuDF co-visitation matrices plus a clean single-XGBoost ranker baseline reaching 0.601."
+deployability:
+  score: 5
+  verdict: "Unusually for a benchmark competition, the winning core idea (top-k hard-negative sampling for session-based neural retrieval) was independently deployed in production by the host (OTTO's TRON model, ACM RecSys 2023) and validated in a live e-commerce A/B test (+18.14% CTR, +23.85% add-to-carts, +23.67% units)."
+  inference: "Two-stage architecture maps directly onto industrial recommendation stacks: precomputed co-visitation tables and approximate nearest-neighbour (ANN) session-embedding lookup retrieve candidates in milliseconds, followed by lightweight GBDT scoring (or TreeLite compiled trees)."
+  models: "1st place: multi-hop co-visitation matrices + neural session retriever (~1,200 candidates) + 9 LightGBM rankers (single ranker already scored 0.604 vs 0.605 ensemble). Production TRON uses a single Transformer encoder with top-k negative sampling."
+  training: "Required high-RAM CPU/GPU nodes (or Polars/RAPIDS cuDF out-of-core pipelines) to process ~216M events and 1.86M items; the 2nd-place team cut feature engineering runtime 40× using Polars."
+  externalData: "None. Self-contained anonymised OTTO e-commerce logs."
+  licences:
+    code: "MIT licence (mrkmakr/OTTO-Multi-Objective-Recommender-System)."
+    data: "CC BY 4.0 public release by OTTO (github.com/otto-de/recsys-dataset)."
+    weights: "Reproducible from the open training scripts and CC BY 4.0 dataset."
+  risks:
+    - "Offline Recall@20 measures short-term next-action predictability inside a session, not long-term diversity, margin, inventory availability or filter-bubble effects; production systems combine relevance scores with business rules."
+    - "Item-ID co-visitation and embedding tables suffer on cold-start products with zero click history; real stores blend content metadata (title, category, image) for new arrivals."
+    - "Because the dataset is anonymised to integer article IDs (aid), text and image product attributes were unavailable in the competition but provide substantial additional lift in production."
+related:
+  - eedi-mining-misconceptions-in-mathematics
+  - optiver-trading-at-the-close
+dataLinks:
+  - { label: "Kaggle competition data", url: "https://www.kaggle.com/competitions/otto-recommender-system/data" }
+  - { label: "OTTO open CC BY 4.0 RecSys dataset on GitHub", url: "https://github.com/otto-de/recsys-dataset" }
+papers:
+  - { label: "Wilm, Normann, Baumeister & Kobow (2023) Scaling Session-Based Transformer Recommendations using Optimized Negative Sampling and Loss Functions — TRON (ACM RecSys 2023)", url: "https://arxiv.org/abs/2307.14906" }
+priority: 32
+status: complete
+updated: "2026-12-09"
+---
+
+## Problem and industrial context
+
+Most academic recommender benchmarks evaluate a single interaction type (clicks or ratings) on small catalogues of a few thousand items. Real e-commerce platforms operate on millions of products and care simultaneously about multiple stages of the shopping funnel: browsing (**clicks**), purchase intent (**cart additions**), and revenue (**orders**). A product that attracts curious clicks is not always the product a shopper buys.
+
+**OTTO**, one of Germany's largest online retailers, released a public CC BY 4.0 dataset of **~12 million real anonymised user sessions** containing more than **216 million events** across **1.86 million unique articles** (`aid`). Four consecutive weeks of event logs formed the training set; the fifth week was randomly truncated mid-session to form the test set. Participants had to predict three separate top-20 product lists for every truncated test session: the next item clicked, all items added to the cart, and all items ordered during the remainder of that session.
+
+## Multi-objective Recall@20
+
+Submissions were evaluated by a weighted sum of micro-averaged **Recall@20** across the three action types:
+
+$$
+\mathrm{Score} = 0.10\,R_{20}^{\text{clicks}} + 0.30\,R_{20}^{\text{carts}} + 0.60\,R_{20}^{\text{orders}}.
+$$
+
+<Foundation id="ranking-metrics-map-recall" />
+
+Two structural properties of the target and metric governed every top solution:
+
+1. **Funnel weighting favours repeat-session items:** orders account for 60% of the score and carts for 30%. In real e-commerce sessions, shoppers frequently click several variations of an item, leave, and return to add one of those already-viewed items to the cart and buy it. Items *already present in the user's session history* therefore have far higher conversion probability for carts and orders than cold catalogue items.
+2. **Scale prohibits one-stage scoring:** with $1.86 \times 10^6$ candidate articles and $1.67 \times 10^6$ test sessions, evaluating every `(session, article)` pair requires $3.1 \times 10^{12}$ model calls. Every competitive pipeline therefore adopted the industrial **two-stage retrieve-and-rank** architecture.
+
+## Winning solution (`mrkmakr`, 1st place)
+
+`mrkmakr` won 1st place (`0.605` private weighted Recall@20) with a clean, MIT-licensed two-stage retrieve-and-rank pipeline whose neural candidate generator directly inspired OTTO's subsequent production recommender.
+
+<Diagram
+  id="otto-two-stage"
+  caption="Two-stage multi-objective recommender architecture of mrkmakr (1st place): sparse multi-hop co-visitation matrices and a top-k hard-negative neural session retriever generate ~1,200 candidates per session, which nine LightGBM rankers score separately for clicks, carts, and orders."
+/>
+
+### Stage 1: Hybrid sparse + neural candidate generation (~1,200 candidates)
+
+As shown in the two-stage retrieval ceiling, no ranker can rescue a product missing from the candidate set. `mrkmakr` generated approximately **1,200 candidates per session** by combining three complementary sources:
+
+1. **In-session history:** every item already clicked, carted, or ordered earlier in the session, plus recency and frequency signals.
+2. **Type- and time-weighted multi-hop co-visitation matrices:** sparse item-to-item transition graphs counting how often users interacted with article $B$ shortly after article $A$, weighted by temporal decay $w(\Delta t)$ and by action transitions (for example, `click → cart/order` transitions carry much stronger purchase signal than `click → click`). Extending beyond 1-hop pairs using **multi-hop / beam-search traversal** surfaced substitute items that rarely co-occurred directly.
+3. **Neural session-embedding retriever with top-$k$ hard-negative sampling:** a neural network (MLP and Transformer session encoders) maps each session's event sequence into a dense vector $\mathbf{s}$ and scores candidate item embeddings $\mathbf{e}_j$ by cosine similarity $\cos(\mathbf{s}, \mathbf{e}_j)$.
+
+Training a neural retriever over 1.86 million classes with full softmax is computationally prohibitive, while uniform random negative sampling feeds the loss trivial mismatches (comparing a running shoe against a washing machine), producing weak gradients near the decision boundary. `mrkmakr` trained with **top-$k$ hard-negative cosine-similarity cross-entropy**: within each batch (or large negative pool), the loss selects the **$k$ highest-scoring false negatives**—the exact near-duplicate products most likely to confuse the retriever—and backpropagates cross-entropy loss across the positive plus those top-$k$ hard negatives. Adding this neural retriever on top of co-visitation candidates gained **`+0.005` Recall@20**, a decisive margin on a leaderboard where thousandths separated medals.
+
+<Deep title="Top-k hard-negative cross-entropy over large item catalogues" kind="math">
+
+Given a session representation $\mathbf{s} \in \mathbb{R}^d$, positive target item embedding $\mathbf{e}_{i^+}$, and a negative pool $\mathcal{N}$ (such as all other items in a large mini-batch), let $z_j = \tau^{-1} \frac{\mathbf{s} \cdot \mathbf{e}_j}{\|\mathbf{s}\|\,\|\mathbf{e}_j\|}$ be the temperature-scaled cosine similarity. Standard sampled softmax sums over all $j \in \mathcal{N}$, where the vast majority of items have $z_j \ll z_{i^+}$ and contribute near-zero gradient.
+
+Top-$k$ negative sampling restricts the denominator to the positive item plus the subset $\mathcal{N}_k \subset \mathcal{N}$ containing the $k$ largest negative logits:
+
+$$
+\mathcal{L}_{\mathrm{top}\text{-}k}(\mathbf{s}, i^+) = -\log \frac{\exp(z_{i^+})}{\exp(z_{i^+}) + \sum_{j \in \mathcal{N}_k} \exp(z_j)}.
+$$
+
+Concentrating gradient updates on $\mathcal{N}_k$ approximates the tail of the full 1.86M-way softmax while keeping memory and compute proportional to the batch size, eliminating the vanishing-gradient plateau of uniform negative sampling.
+
+</Deep>
+
+### Stage 2: Action-specific LightGBM rankers
+
+For each of the three objectives (`clicks`, `carts`, `orders`), Stage 2 builds a tabular matrix of `(session, candidate_aid)` rows containing rich interaction features:
+
+- Session-history features (whether `aid` was already clicked/carted/ordered, time since last interaction, position in session).
+- Co-visitation scores aggregated from the last 1, 3, 5, and all session events across multiple transition types (`click→click`, `click→buy`, `buy→buy`).
+- Neural retriever cosine similarities and item-to-last-item embedding similarities.
+- Global item popularity, conversion rate (`orders / clicks`), and session-relative normalised ranks.
+
+Because scoring 1,200 candidates across millions of training sessions generates billions of negative rows, `mrkmakr` applied **action-specific negative subsampling**: keeping all positive examples alongside **5% of negative clicks**, **25% of negative carts**, and **40% of negative orders** (allocating the largest negative training budget to the highest-weighted `orders` objective). A single LightGBM ranker per action reached **`0.604`**, and blending **9 LightGBM rankers** achieved **`0.605`**.
+
+## Other top solutions and engineering speedups
+
+- **2nd place (`discussion/382839`):** demonstrated why data-engineering tooling matters at 216M-event scale—migrating feature generation from Pandas to **Polars** yielded a **$40\times$ speedup**, while compiling tree ensembles with **TreeLite** slashed scoring latency. They also combined CatBoost, LightGBM, and XGBoost rankers over Word2Vec and **ProNE** graph embeddings.
+- **3rd place (Chris Deotte, Theo Viel & teammates, `discussion/383013`):** built 20 GPU-accelerated **RAPIDS cuDF** co-visitation matrices and showed that a clean, single-XGBoost ranker already scored **`0.601`**—demonstrating that candidate recall and co-visitation feature design carried the lion's share of total performance.
+
+<Bars
+  data={[
+    ["3rd place single-XGBoost ranker (20 cuDF co-visitation matrices)", 0.601],
+    ["1st place mrkmakr single LightGBM ranker (+ NN top-k retriever)", 0.604],
+    ["1st place mrkmakr 9-model LightGBM ensemble", 0.605]
+  ]}
+  domain={[0.59, 0.608]}
+  highlight={2}
+  caption="Weighted multi-objective Recall@20 across top OTTO solutions. Moving from a single ranker to 9 rankers added only +0.001, whereas Stage 1 neural top-k retrieval added +0.005 (source: mrkmakr and Chris Deotte write-ups)."
+/>
+
+## Verified production deployment: OTTO's TRON (ACM RecSys 2023)
+
+Rarely can a Kaggle competition trace its winning mathematical idea straight into live commercial traffic. Four months after the competition closed, OTTO's recommendation scientists (Wilm, Normann, Baumeister, and Kobow, *ACM RecSys 2023*, `arXiv:2307.14906`) published **TRON** (*Transformer-based Recommendation with Optimized Negative sampling*), explicitly incorporating `mrkmakr`'s batchwise top-$k$ negative sampling into a scalable SASRec-style Transformer.
+
+In a live online A/B test on OTTO's production storefront (9–17 May 2023) against OTTO's existing SASRec baseline, **TRON** delivered:
+
+<Bars
+  data={[
+    ["Click-through rate (CTR) uplift vs SASRec (%)", 18.14],
+    ["Units sold uplift vs SASRec (%)", 23.67],
+    ["Add-to-cart uplift vs SASRec (%)", 23.85]
+  ]}
+  domain={[0, 28]}
+  highlight={2}
+  caption="Live production A/B test uplifts measured on OTTO's storefront (9–17 May 2023) after adopting batchwise top-k negative sampling in TRON (source: Wilm et al., ACM RecSys 2023, arXiv:2307.14906)."
+/>
+
+Offline on the public OTTO benchmark, TRON simultaneously improved Recall@20 and MRR@20 by more than 6.5% while training **$10.9\times$ faster** than GRU4Rec+ and retaining 92% of SASRec's training speed. Combined with OTTO's CC BY 4.0 dataset release and `mrkmakr`'s MIT codebase, this competition stands as one of the clearest end-to-end demonstrations of competitive ML translating directly into production impact.

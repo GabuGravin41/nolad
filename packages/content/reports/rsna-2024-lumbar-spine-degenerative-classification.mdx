@@ -82,7 +82,7 @@ papers:
 dataLinks:
   - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/data" }
 priority: 3
-updated: "2026-09-29"
+updated: "2026-12-09"
 ---
 
 ## Clinical background
@@ -90,6 +90,16 @@ updated: "2026-09-29"
 The competition description cites the World Health Organization's estimate that low back pain affected 619 million people in 2020 and is the leading cause of disability worldwide. Much chronic back and leg pain is associated with degenerative changes of the lumbar spine, collectively called spondylosis. Intervertebral discs lose water and height and bulge, facet joints enlarge and ligaments thicken. These changes narrow the spinal canal, the subarticular recesses and the neural foramina through which the nerve roots run. A compressed nerve root can cause pain, numbness or weakness in the leg.
 
 MRI shows the discs, the nerve roots and the spaces around them without ionising radiation. A radiologist examines each of the five lumbar disc levels, from L1/L2 to L5/S1, and reports for each level whether the spinal canal and the exits of the nerve roots are narrowed, and how severely. These grades inform decisions about physiotherapy, injections and surgery.
+
+<MediaFigure
+  src="/images/reports/lumbar-mri.jpg"
+  alt="Sagittal T2-weighted MRI of the lumbar spine showing intervertebral discs and the bright cerebrospinal fluid column of the spinal canal"
+  caption="Sagittal T2-weighted lumbar spine MRI demonstrating bright cerebrospinal fluid along the central spinal canal and degenerative disc bulging at the lower lumbar levels (L4/L5 and L5/S1)—the primary anatomical view used to locate disc levels and grade spinal canal stenosis."
+  credit="Stillwaterising"
+  license="CC0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Lumbar_MRI_t2-tse-rst-sagittal_10.jpg"
+  maxWidth={440}
+/>
 
 <Deep title="The three kinds of narrowing" kind="domain">
 
@@ -223,7 +233,7 @@ Before cropping, each training sample is shifted:
 - the point by up to ±10 pixels in $x$ and in $y$;
 - the slice index by up to ±2, with the probability of each shift set to the error rate measured for the stage-1 models.
 
-At test time the grader receives crops chosen by the stage-1 models, which are one slice off in about 27–31% of cases according to the table above. With this augmentation the grader is trained on crops that are displaced in the same way and with the same frequency. The author describes this augmentation as crucial for robustness.
+At test time the grader receives crops chosen by the stage-1 models, which are one slice off in about 27–31% of cases according to the table above. With this augmentation the grader is trained on crops that are displaced in the same way and with the same frequency. The author highlights this augmentation as a primary driver of robustness.
 
 After cropping, the augmentations are random brightness and contrast (probability 0.25) and shift-scale-rotate (shift 0.1, scale ±0.1, rotation 20°, probability 0.5).
 
@@ -291,6 +301,17 @@ class LSTMMIL(nn.Module):
 <Source href="https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/avengers-1st-place-solution">NANACHI, 1st place write-up</Source>
 
 The author reports the following progression on the public leaderboard: the baseline scored 0.37; attention-based MIL pooling improved it to 0.35; the bidirectional LSTM, the auxiliary losses and ensembling improved it to 0.33.
+
+<Bars
+  data={[
+    ["Baseline crop grader (public LB)", 0.37],
+    ["+ Attention-based MIL pooling across 5 slices (public LB)", 0.35],
+    ["+ Bidirectional LSTM, auxiliary slice loss & ensemble (public LB)", 0.33]
+  ]}
+  domain={[0.31, 0.38]}
+  highlight={2}
+  caption="Public leaderboard weighted log loss progression reported by NANACHI (lower is better)."
+/>
 
 ### Changes that did not improve the score
 

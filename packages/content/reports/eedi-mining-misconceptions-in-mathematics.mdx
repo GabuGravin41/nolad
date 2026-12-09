@@ -1,0 +1,173 @@
+---
+slug: eedi-mining-misconceptions-in-mathematics
+title: "Eedi Mining Misconceptions in Mathematics (2024)"
+shortTitle: Eedi Math Misconceptions
+kaggleSlug: eedi-mining-misconceptions-in-mathematics
+kaggleUrl: https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics
+year: 2024
+dates: { start: "2024-09-12", end: "2024-12-12" }
+host: Eedi, Vanderbilt University, and The Learning Agency Lab
+domain: education
+dataTypes: [text]
+taskTypes: [retrieval-matching, generation]
+field: Educational assessment and mathematics pedagogy
+modality: [multiple-choice math questions, distractors, misconception taxonomy]
+tasks: [dense retrieval, chain-of-thought reasoning, pointwise and listwise re-ranking]
+techniques:
+  - retrieval-and-ranking
+  - large-language-models
+  - llm-fine-tuning
+  - synthetic-data-generation
+  - model-compression
+  - ensembling
+  - grouped-cv
+metric:
+  name: MAP@25 (Mean Average Precision at 25)
+  summary: "Mean average precision over up to 25 ranked misconception IDs per distractor; because each distractor has exactly one true misconception, AP@25 equals 1/r when the true label is placed at rank r <= 25."
+constraints: { runtime: "9 h", hardware: "2 × NVIDIA T4 or 1 × P100 (Kaggle)", internet: false, other: "Hidden test set included unseen misconceptions from the 2,587-entry catalogue; separate CPU-only Efficiency Prize." }
+summary: "The competition asked participants to match wrong multiple-choice mathematics answers (distractors) to a catalogue of 2,587 student misconceptions, including misconceptions never seen during training. The winning solution expands 1,800 competition questions with 10,600 synthetic questions and 6,000 chain-of-thought error explanations, then runs a four-stage LLM funnel—LoRA bi-encoder retrievers, math reasoners, pointwise 14B/32B re-rankers, and a 4-bit AWQ listwise Qwen2.5-72B re-ranker served via vLLM within the 9-hour offline GPU budget."
+winningIdea: "Because single-label MAP@25 weights rank 1 twice as heavily as rank 2, allocating a four-stage compute funnel—broad LoRA bi-encoder retrieval, explicit chain-of-thought reasoning explaining why a student would pick the distractor, distilled pointwise scoring, and a 72B listwise comparison over only the top 5 candidates—maximises top-of-list precision on unseen misconceptions."
+solutions:
+  - rank: 1
+    team: Raja Biswas
+    members: [{ name: "Raja Biswas", handle: "conjuring92" }]
+    writeup: https://github.com/rbiswasfc/eedi-mining-misconceptions
+    code:
+      - { label: "1st-place full pipeline repository (MIT)", url: "https://github.com/rbiswasfc/eedi-mining-misconceptions" }
+deployability:
+  score: 4
+  verdict: "The entire MIT-licensed pipeline runs offline on standard GPUs using AutoAWQ 4-bit quantisation and vLLM, and handles newly added curriculum misconceptions without retraining the classifier head. Deploying all four stages plus 72B listwise re-ranking is suited to batch authoring workflows rather than millisecond student-facing latency."
+  inference: "Runs offline within Kaggle's 9-hour GPU limit using AutoAWQ 4-bit quantised checkpoints with domain-specific calibration datasets served through vLLM."
+  models: "Four stages: LoRA bi-encoders (E5-Mistral-7B, BGE-en-ICL, Qwen2.5-14B), math reasoners (Qwen2.5-Math-7B, Qwen2.5-14B, Qwen2.5-32B), pointwise re-rankers (Qwen2.5-14B, 32B), and a listwise Qwen2.5-72B re-ranker over the top 5 candidates."
+  training: "Trained on 2 × NVIDIA H100 GPUs (vast.ai); synthetic training data generated with Claude 3.5 Sonnet and curated with GPT-4o."
+  externalData: "10,600 synthetic multiple-choice mathematics questions and 6,000 chain-of-thought reasoning traces generated via Claude 3.5 Sonnet and filtered with GPT-4o."
+  licences:
+    code: "MIT licence (rbiswasfc/eedi-mining-misconceptions)."
+    data: "Competition dataset from Eedi (check Kaggle rules for commercial reuse); open-weight Qwen2.5 (Apache 2.0 for 7B/14B/32B; Qwen licence for 72B) and E5-Mistral (MIT)."
+    weights: "AWQ calibration datasets and training/quantisation scripts released publicly on GitHub and Hugging Face."
+  risks:
+    - "A 72B listwise re-ranker fits batch question-authoring tools (where tagging a new exam takes seconds per item) but is too heavy for real-time mobile tutoring without distilling into a smaller 7B–14B student."
+    - "Synthetic training data created from proprietary APIs (Claude 3.5 Sonnet, GPT-4o) may carry terms-of-use restrictions for commercial distillation; open-weight math models can substitute during regeneration."
+    - "Mathematical misconception boundaries are often subtle (for example, 'adds denominators when adding fractions' vs 'forgets to find a common denominator'); human teacher sign-off remains necessary when deploying into automated feedback."
+related:
+  - ai-mathematical-olympiad-progress-prize-2
+  - otto-recommender-system
+dataLinks:
+  - { label: "Kaggle competition data", url: "https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics/data" }
+  - { label: "Winner AWQ calibration datasets on Hugging Face", url: "https://huggingface.co/rbiswasfc" }
+papers:
+  - { label: "Wang et al. (2024) Improving Text Embeddings with Large Language Models (E5-Mistral)", url: "https://arxiv.org/abs/2401.00368" }
+  - { label: "Lin et al. (2024) AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration", url: "https://arxiv.org/abs/2306.00978" }
+priority: 30
+status: complete
+updated: "2026-12-09"
+---
+
+## Problem and educational context
+
+Diagnostic multiple-choice questions are designed so that every wrong option—called a **distractor**—corresponds to a specific underlying mathematical misconception rather than a random guess. For example, if a student evaluates $3 + 4 \times 2$ and selects $14$ instead of $11$, the distractor diagnoses the misconception *"performs operations strictly from left to right, ignoring order of operations"*. Knowing *which* misconception produced the wrong answer lets teachers and adaptive learning platforms deliver targeted remediation instead of generic hints.
+
+Eedi, an online mathematics learning platform used across thousands of schools, maintains a curated taxonomy of **2,587 student misconceptions** spanning arithmetic, algebra, geometry, probability, and fractions. Manually tagging every distractor of every newly authored question against 2,587 fine-grained textual descriptions is slow and inconsistent across teachers. Together with Vanderbilt University and The Learning Agency Lab, Eedi hosted this competition to automate distractor-to-misconception mapping—specifically testing whether models can generalise to **unseen misconceptions** that never appeared in the training questions.
+
+## Data structure and zero-shot challenge
+
+Each training example provides:
+
+- The mathematics **construct** and **subject** name (curriculum topic, e.g., *"Use the order of operations to carry out calculations"*).
+- The **question text**, the **correct answer** (`CorrectAnswer`), and up to three **incorrect answers** (distractors).
+- For each labelled distractor (`QuestionId_Answer`), a single ground-truth `MisconceptionId` drawn from `misconception_mapping.csv` (2,587 textual descriptions).
+
+Two statistical features of the dataset shaped every winning design:
+
+1. **Small supervised training set:** the competition release contained only about **1,869 unique questions** (~4,370 labelled distractors), covering less than two-thirds of the 2,587 misconceptions.
+2. **Unseen label generalisation:** a large fraction of the private test set mapped to misconceptions present in `misconception_mapping.csv` with **zero training examples**. Treating the problem as a fixed 2,587-way softmax classifier therefore fails completely on unseen labels; models must match the *semantics of the mathematical error* against the natural-language misconception text.
+
+## Metric: MAP@25 reduces to MRR@25
+
+For each test distractor, participants submitted up to 25 ordered `MisconceptionId` predictions, scored by **Mean Average Precision at 25 (MAP@25)**.
+
+<Foundation id="ranking-metrics-map-recall" />
+
+Because every evaluated distractor has exactly **one** true misconception ($|G_q| = 1$), $\mathrm{AP@25}$ simplifies to the reciprocal rank $1/r$ if the ground-truth misconception appears at position $r \in \{1, \dots, 25\}$, and $0$ otherwise:
+
+| Rank of true misconception | AP@25 contribution | Gain from moving up 1 rank |
+| --- | ---: | ---: |
+| Rank 1 | `1.000` | `+0.500` (from rank 2) |
+| Rank 2 | `0.500` | `+0.167` (from rank 3) |
+| Rank 3 | `0.333` | `+0.083` (from rank 4) |
+| Rank 5 | `0.200` | `+0.033` (from rank 6) |
+| Rank 25 | `0.040` | `+0.040` (from outside top 25) |
+
+The top-heavy reward curve dictates the architecture: moving a misconception from rank 2 to rank 1 is worth **three times more** than moving it from rank 3 to rank 2, and **twelve times more** than entering the list at rank 25.
+
+## Winning solution: four-stage LLM funnel (Raja Biswas, 1st place)
+
+Raja Biswas (`conjuring92`) built a four-stage LLM retrieval, reasoning, and re-ranking funnel that addresses both the scarce training set and the steep top-of-list reward structure of MAP@25.
+
+<Diagram
+  id="eedi-retrieval-rerank"
+  caption="Four-stage LLM funnel in Raja Biswas's 1st-place Eedi solution: bi-encoder retrieval narrows 2,587 misconceptions to 32–64 candidates, math reasoners articulate the student's error step by step, pointwise 14B/32B models score each candidate with distilled logits, and a 4-bit AWQ Qwen2.5-72B model ranks the top 5 jointly."
+/>
+
+### Stage 0: Synthetic data and reasoning-trace generation
+
+With fewer than 1,900 training questions and hundreds of zero-shot misconceptions, overfitting to seen misconception wording was the primary risk. Raja Biswas expanded the training corpus using frontier LLMs:
+
+- **10,600 synthetic multiple-choice math questions** targeted at under-represented and zero-shot misconception clusters, generated with Claude 3.5 Sonnet and filtered/curated using GPT-4o as an automated quality judge.
+- **6,000 Chain-of-Thought (CoT) error explanations** generated with Claude 3.5 Sonnet that explicitly work backward from the question and wrong answer to explain *what faulty calculation or rule the student applied*.
+
+This synthetic dataset turned zero-shot misconceptions into weakly supervised training targets while preserving strict grouped validation (holding out whole question constructs and unseen misconception IDs locally to mirror the private test split).
+
+### Stage 1: LoRA bi-encoder retrieval (2,587 → top 32–64)
+
+Three decoder-only LLMs were adapted with LoRA as dense bi-encoders using contrastive hard-negative mining (mining confusingly similar misconceptions from the same mathematical topic):
+
+- `intfloat/e5-mistral-7b-instruct`
+- `BAAI/bge-en-icl`
+- `Qwen2.5-14B` trained in two stages (continued pretraining on synthetic question–misconception pairs followed by fine-tuning on curated competition + synthetic data).
+
+All 2,587 misconception descriptions are embedded once into a static matrix $\mathbf{E} \in \mathbb{R}^{2587 \times d}$. At test time, each distractor query is embedded once and matched via cosine similarity to retrieve the top 32 to 64 candidates with near-ceiling recall.
+
+### Stage 2: Dedicated math reasoners
+
+Raw distractor strings are often a single number (e.g., `14` or `3/8`). Comparing a bare number against a verbal misconception description forces a re-ranker to perform hidden arithmetic inside a classification pass. Raja Biswas separated arithmetic diagnosis from ranking by running fine-tuned **Reasoners** (`Qwen2.5-Math-7B`, `Qwen2.5-14B`, and `Qwen2.5-32B`, distilled from the 6,000 Claude 3.5 Sonnet CoT traces) that explicitly produce a short explanation of *how* a student obtained the distractor. That reasoning trace is appended to the query prompt for downstream re-rankers.
+
+### Stage 3: Pointwise re-rankers (top 32–64 → top 5)
+
+Pointwise re-rankers (`Qwen2.5-14B` and `Qwen2.5-32B`) take the question, distractor, generated reasoning trace, and one candidate misconception at a time, predicting the probability that the candidate matches. Training combined ground-truth binary targets with **teacher distillation scores** from stronger models so the pointwise rankers learned smooth relative preference margins rather than brittle 0/1 boundaries.
+
+### Stage 4: Listwise 72B re-ranker (ordering the top 5)
+
+Pointwise models score each misconception in isolation; they cannot directly compare two near-synonyms such as *"confuses perimeter with area"* versus *"doubles only two sides when finding perimeter"*. For the **top 5 candidates** surviving Stage 3, Raja Biswas ran a **listwise `Qwen2.5-72B` re-ranker** that inspects all five candidate misconceptions simultaneously in one context window and outputs the optimal ordering. Because listwise comparison runs only once per distractor over 5 short strings, the 72B model concentrates its capacity exactly where MAP@25 has its steepest gradient (ranks 1 through 5).
+
+<Pipeline
+  steps={[
+    { tag: "Train data", title: "Synthetic + CoT", detail: "1.8k real + 10.6k synthetic MCQs (Claude 3.5 / GPT-4o) + 6k CoT traces" },
+    { tag: "Retrieve", title: "3× LoRA bi-encoders", detail: "E5-Mistral-7B, BGE-en-ICL, Qwen2.5-14B → top 32–64 of 2,587" },
+    { tag: "Diagnose", title: "Math Reasoners", detail: "Qwen2.5-Math-7B/14B/32B explain how the wrong answer was computed" },
+    { tag: "Re-rank", title: "Pointwise → Listwise 72B", detail: "14B/32B pointwise → Qwen2.5-72B AWQ 4-bit listwise over top 5 via vLLM" }
+  ]}
+  caption="End-to-end architecture of Raja Biswas's 1st-place solution (rbiswasfc/eedi-mining-misconceptions)."
+/>
+
+### Domain-calibrated AWQ 4-bit quantisation and vLLM serving
+
+Fitting 14B, 32B, and 72B checkpoints inside Kaggle's offline 9-hour GPU limit required aggressive compression without sacrificing mathematical precision. Rather than using generic text calibration sets (such as WikiText), Raja Biswas quantised the re-rankers with **AutoAWQ 4-bit quantisation** calibrated specifically on in-domain mathematics question–misconception prompts (`rbiswasfc/eedi-awq-calibration*`), preserving the salience of mathematical tokens and symbolic digits, and served batched inference through **vLLM**.
+
+<Source href="https://github.com/rbiswasfc/eedi-mining-misconceptions/blob/main/code/awq_quantization.py">
+  rbiswasfc/eedi-mining-misconceptions — code/awq_quantization.py (domain-calibrated AWQ 4-bit pipeline)
+</Source>
+
+<Deep title="Why domain-specific AWQ calibration matters for mathematical text" kind="ml">
+
+Activation-aware Weight Quantisation (AWQ; Lin et al., 2024) protects the ~1% of weight channels whose activations have the largest magnitude by applying per-channel scaling before 4-bit integer rounding. If calibration is run on generic prose, weight channels sensitive to arithmetic operators, fractions, negative signs, and LaTeX notation are under-represented in the activation statistics and suffer higher quantisation error. Running AWQ calibration on a small sample of in-domain Eedi prompts keeps the mathematical channels in high-precision dynamic range while reducing VRAM footprint by roughly $4\times$.
+
+</Deep>
+
+## Deployability assessment
+
+Raja Biswas's repository (`MIT` licence) provides a clean blueprint for curriculum tagging, exam authoring, and educational search engines:
+
+- **Zero-shot extensibility:** adding a 2,588th misconception to a school curriculum requires embedding one new sentence—no retraining of a fixed output layer is needed.
+- **Latency tiers:** in an interactive authoring dashboard where teachers write a handful of new questions per hour, the full 4-stage pipeline with AWQ 4-bit `vLLM` serving runs asynchronously in seconds per question. For real-time student-facing feedback on low-cost servers, Stage 1 (`Qwen2.5-14B` or `E5-Mistral-7B` bi-encoder) plus a single distilled 7B/14B pointwise re-ranker captures most of the accuracy at a fraction of the GPU memory.
+- **Governance:** educational deployment should surface the top 3–5 predicted misconceptions along with the Stage 2 reasoning trace so a mathematics teacher can confirm or override the tag before it triggers automated student remediation.

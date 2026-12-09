@@ -1,0 +1,41 @@
+---
+id: graph-neural-networks
+title: "Graph neural networks and EdgeConv"
+kind: ml
+summary: "Introduces message passing on irregular point sets and graphs, defines EdgeConv on k-nearest-neighbour graphs, and connects sparse graph message passing to Transformer self-attention with geometric biases."
+---
+
+### Message passing on irregular geometry
+
+Standard convolutions require a regular pixel or voxel grid. Many scientific measurements—sensor pulses in a 3D detector array, atoms in a molecule, or nodes in an ontology—arrive as irregular sets of points $\{(\mathbf{p}_i, \mathbf{h}_i)\}_{i=1}^n$ where $\mathbf{p}_i$ is a coordinate and $\mathbf{h}_i$ is a node feature vector.
+
+A graph neural network (GNN) connects each node $i$ to a neighbourhood $\mathcal{N}(i)$ and updates node representations through message passing:
+
+$$
+\mathbf{h}_i^{(l+1)} = \phi^{(l)}\!\left(\mathbf{h}_i^{(l)},\; \bigoplus_{j \in \mathcal{N}(i)} \psi^{(l)}\!\left(\mathbf{h}_i^{(l)},\, \mathbf{h}_j^{(l)},\, \mathbf{e}_{ij}\right)\right),
+$$
+
+where $\psi^{(l)}$ computes a directed message from neighbour $j$ to node $i$ (optionally using edge attributes $\mathbf{e}_{ij}$), $\bigoplus$ is a permutation-invariant aggregation such as sum, mean or max, and $\phi^{(l)}$ updates the node state.
+
+### EdgeConv and dynamic vs static graphs
+
+In point-cloud learning and particle-detector reconstruction (such as IceCube's DynEdge baseline and the winning solution), the graph is built by connecting each event pulse to its $k$ nearest neighbours in spatial $(x, y, z)$ or spatiotemporal $(x, y, z, t)$ coordinates. EdgeConv defines the message as a learned function of both the node feature and the relative difference to each neighbour:
+
+$$
+\mathbf{h}_i^{(l+1)} = \bigoplus_{j \in \mathcal{N}(i)} \mathrm{MLP}\!\left(\mathbf{h}_i^{(l)} \;\|\; \mathbf{h}_j^{(l)} - \mathbf{h}_i^{(l)}\right),
+$$
+
+with variants concatenating $\mathbf{h}_j^{(l)}$ directly as well. Using $\mathbf{h}_j - \mathbf{h}_i$ makes the operation sensitive to local geometry (relative displacement and arrival-time differences) while remaining invariant to global translations of the coordinate origin. Recomputing $k$-NN in latent feature space at each layer yields a dynamic graph (DGCNN / DynEdge); keeping the physical $k$-NN graph static is substantially faster and can be interleaved with global attention layers to carry long-range information.
+
+<Deep title="Graph message passing as sparse self-attention" kind="math">
+
+A Transformer self-attention layer over $n$ nodes is message passing on the complete graph $\mathcal{N}(i) = \{1, \dots, n\}$ with learned data-dependent edge weights:
+
+$$
+\mathbf{h}_i^{(l+1)} = \sum_{j=1}^{n} \alpha_{ij}\,\mathbf{W}_V \mathbf{h}_j^{(l)}, \qquad
+\alpha_{ij} = \mathrm{softmax}_j\!\left(\frac{(\mathbf{W}_Q \mathbf{h}_i^{(l)}) \cdot (\mathbf{W}_K \mathbf{h}_j^{(l)})}{\sqrt{d}} + b_{ij}\right).
+$$
+
+Adding a pairwise geometric bias $b_{ij}$ computed from physical quantities—such as inter-atomic distance, RNA base-pair probability, or the relativistic spacetime interval $ds^2 = c^2 \Delta t_{ij}^2 - \|\Delta \mathbf{r}_{ij}\|^2$—lets dense self-attention encode the same domain physics as an edge-conditioned GNN while capturing global context in a single hop. Because dense attention scales as $O(n^2)$ whereas $k$-NN EdgeConv scales as $O(nk)$, interleaving local EdgeConv blocks with Transformer layers or capping pulse count $n$ balances geometric fidelity and runtime.
+
+</Deep>

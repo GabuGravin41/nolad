@@ -77,7 +77,7 @@ papers:
 dataLinks:
   - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/data" }
 priority: 17
-updated: "2026-10-01"
+updated: "2026-12-09"
 ---
 
 ## Background
@@ -85,6 +85,16 @@ updated: "2026-10-01"
 Traumatic injury causes more than five million deaths worldwide each year. Blunt abdominal trauma, most often from road traffic accidents, can injure solid organs (liver, spleen, kidneys) and the bowel without any visible wound, and the clinical examination is often unreliable, especially in unconscious or intoxicated patients. **Contrast-enhanced CT** is therefore the standard test for stable trauma patients.
 
 The radiologist must find and grade each organ injury quickly, because the grade guides treatment: many solid-organ injuries are managed by observation, while high-grade injuries and active bleeding need angiographic embolisation or surgery.
+
+<MediaFigure
+  src="/images/reports/abdominal-ct.png"
+  alt="Representative axial and coronal CT views of a normal abdomen and pelvis showing solid organs and bowel"
+  caption="Reference abdominal and pelvic CT views illustrating the anatomical proximity of the liver, spleen, kidneys, and bowel loops that must be localised and graded independently in trauma CT volumes."
+  credit="Mikael Häggström, M.D."
+  license="CC0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:CT_of_a_normal_abdomen_and_pelvis,_thumbnail.png"
+  maxWidth={440}
+/>
 
 <Deep title="What the labels mean clinically" kind="domain">
 
@@ -170,7 +180,7 @@ A 3D segmentation model trained on the provided masks predicts the organs for ev
 
 ### Part 2: soft slice labels
 
-The labels are per patient: "the liver has a high-grade injury". The model predicts per slice. Which slices should be positive? The winners assigned each slice a **soft label** proportional to how much of the organ it shows:
+The labels are per patient ("the liver has a high-grade injury"), while the model predicts per slice. To propagate patient-level labels down to slices without mislabelling empty slices as injured, the winners assigned each slice a **soft label** proportional to how much of the organ it shows:
 $$
 \tilde y_s = y_{\text{patient}} \cdot \frac{a_s}{\max_{s'} a_{s'}},
 $$
@@ -260,6 +270,19 @@ Theo Viel, working alone, reached second place, and his best private score came 
 | 2D + RNN (ConvNeXt-V2) | 0.41 | 0.39 |
 | + crop models (MaxViT 2D; CoAtNet-RNN) | 0.37 | **0.35** |
 | Ensemble (3 × 2D + 8 × 2.5D) | 0.35 | 0.35 |
+
+<Bars
+  data={[
+    ["2nd place: 2D + RNN ConvNeXt-V2 (private)", 0.39],
+    ["2nd place: single pipeline + organ crop models (private)", 0.35],
+    ["2nd place: 11-model ensemble (private)", 0.35],
+    ["1st place: single CoaT-Lite Medium 4-fold (OOF)", 0.326],
+    ["1st place: Team Oxygen full ensemble (OOF)", 0.31]
+  ]}
+  domain={[0.28, 0.42]}
+  highlight={1}
+  caption="Weighted log loss (lower is better) across runner-up private ablations and winner OOF scores. Adding organ-specific crop models delivered a 0.04 private-leaderboard drop (0.39 → 0.35), while ensembling 11 models did not improve private score beyond the single pipeline."
+/>
 
 What did not help: YOLOX detection with the extravasation boxes, a sequence head in stage 1 once the crop models were strong, and ensembling for the private score.
 

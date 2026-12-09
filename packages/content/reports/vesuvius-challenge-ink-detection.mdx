@@ -61,6 +61,7 @@ related:
   - czii-cryo-et-object-identification
   - uw-madison-gi-tract-image-segmentation
   - hubmap-organ-segmentation
+  - google-research-identify-contrails-reduce-global-warming
 papers:
   - { label: "Parsons S., Parker C.S., Chapman C., Hayashida M., Seales W.B. (2023). EduceLab-Scrolls: verifiable recovery of text from Herculaneum papyri using X-ray CT.", url: "https://arxiv.org/search/?query=EduceLab-Scrolls&searchtype=all" }
   - { label: "Xie E. et al. (2021). SegFormer: simple and efficient design for semantic segmentation with transformers.", url: "https://arxiv.org/abs/2105.15203" }
@@ -70,7 +71,7 @@ dataLinks:
   - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/vesuvius-challenge-ink-detection/data" }
   - { label: "Vesuvius Challenge", url: "https://scrollprize.org/" }
 priority: 25
-updated: "2026-10-01"
+updated: "2026-12-09"
 ---
 
 ## Background
@@ -83,9 +84,18 @@ The **Vesuvius Challenge**, launched in 2023 by Nat Friedman and Daniel Gross wi
 
 Later developments show that it worked. Using machine-learning ink detection on virtually unwrapped scroll surfaces, Luke Farritor found the first word read from inside an unopened scroll, "πορφύρας" (purple), in 2023, and in February 2024 Youssef Nader, Luke Farritor and Julian Schilliger won the challenge's Grand Prize for reading passages of a scroll.
 
+<MediaFigure
+  src="/images/reports/herculaneum-scrolls.jpg"
+  alt="Carbonised Herculaneum papyrus scroll and a detached fragment mounted for X-ray phase-contrast computed tomography"
+  caption="A carbonised Herculaneum papyrus scroll alongside a detached fragment mounted for X-ray micro-CT imaging. Training labels in the Kaggle progress prize came from detached fragments whose exposed carbon ink remained readable under infrared photography."
+  credit="Sara Stabile, Francesca Palermo, Inna Bukreeva et al."
+  license="CC BY 4.0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Herculaneum_papyri.jpg"
+/>
+
 <Deep title="Why ink is visible at all" kind="domain">
 
-If ink and papyrus have the same density, why can a model detect ink? Several weak cues exist:
+Although carbon ink and carbonised papyrus have nearly identical X-ray density, three weak physical cues distinguish inked regions in micro-CT volumes:
 
 - Ink sits **on the surface** of the papyrus, forming a thin layer that slightly changes the surface texture and thickness.
 - Ink can **fill the gaps** between papyrus fibres, altering the fibre pattern locally (the "crackle" pattern later seen by eye in some scans).
@@ -144,6 +154,11 @@ The team's solution separates the model into two stages:
 1. A **3D encoder** processes the volume $(B, 1, 16, H, W)$ with 3D convolutions (or a 3D U-Net, or UNETR) into a multi-channel volume $(B, C, 16, H, W)$. Its convolutions share weights across depth, so the features it computes do not depend on the layer index.
 2. A **maximum over the depth axis** reduces this to a 2D feature map $(B, C, H, W)$, which a strong 2D segmenter (SegFormer) turns into the ink mask.
 
+<Diagram
+  id="vesuvius-depth-invariance"
+  caption="Depth-invariant 3D-to-2D ink detection: shared 3D convolutions extract local fibre and ink-crack features across 16 depth slices, depth-wise amax pooling removes sensitivity to which z-slice carries the ink, and a 2D SegFormer decodes the spatial strokes."
+/>
+
 <Deep title="Why convolution followed by a max over depth is shift-invariant in depth" kind="math">
 
 Let the input volume be $x(z, u, v)$, with depth $z$ and surface coordinates $(u, v)$, and let $T_\delta$ shift it in depth: $(T_\delta x)(z, u, v) = x(z - \delta, u, v)$.
@@ -158,7 +173,7 @@ M(T_\delta h) = M(h).
 $$
 Composing them: $M(E(T_\delta x)) = M(T_\delta E(x)) = M(E(x))$. The 2D map fed to the segmenter is the same whether the ink sits in layer 5 or layer 9, which is exactly the property the 2.5D model lacked.
 
-Max is also a natural choice for detection: "is there ink anywhere along this column of layers?" is an existence question. Average pooling would dilute a strong response in one layer with the absence of signal in the others; this is the same argument as for max pooling of small lesions in mammography, applied along depth instead of across space.
+Max is also a natural choice for detection because identifying ink along a column of layers is an existence test. Average pooling would dilute a strong response in one layer with the absence of signal in the others; this is the same argument as for max pooling of small lesions in mammography, applied along depth instead of across space.
 
 The 16 middle layers were used; the outer layers are mostly air or deep papyrus with little signal.
 </Deep>
@@ -213,7 +228,7 @@ Crops of 1024 × 1024 worked better than 512, which worked better than 128. The 
 
 <Foundation id="weight-averaging" />
 
-**Augmentation:** horizontal and vertical flips (50%), 90° rotations (75%), brightness and contrast (50%), dropout of one or two depth channels (25%), and at 10% each shift-scale-rotate, noise or blur, coarse dropout and grid distortion. The team singles out rotations and flips as crucial: writing can appear in any orientation relative to the crop, and there are only three fragments.
+**Augmentation:** horizontal and vertical flips (50%), 90° rotations (75%), brightness and contrast (50%), dropout of one or two depth channels (25%), and at 10% each shift-scale-rotate, noise or blur, coarse dropout and grid distortion. The team singles out rotations and flips as the most effective augmentations: writing can appear in any orientation relative to the crop, and there are only three fragments.
 
 <Foundation id="data-augmentation" />
 

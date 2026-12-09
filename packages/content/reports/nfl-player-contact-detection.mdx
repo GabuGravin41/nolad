@@ -1,0 +1,187 @@
+---
+slug: nfl-player-contact-detection
+title: "NFL 1st and Future Player Contact Detection (2023)"
+shortTitle: NFL Player Contact Detection
+kaggleSlug: nfl-player-contact-detection
+kaggleUrl: https://www.kaggle.com/competitions/nfl-player-contact-detection
+year: 2023
+dates: { start: "2022-12-05", end: "2023-03-01" }
+host: National Football League (NFL) and Amazon Web Services (AWS)
+domain: sport-games
+dataTypes: [video, time-series, tabular]
+taskTypes: [detection, classification]
+field: Sports biomechanics and player safety analytics
+modality: [multi-view broadcast video (Sideline, Endzone), 10 Hz RFID player tracking]
+tasks: [multimodal contact detection, rare-event binary classification]
+techniques:
+  - 3d-video-cnns
+  - gradient-boosting
+  - tabular-learning
+  - coarse-to-fine
+  - imbalance-handling
+  - threshold-tuning
+  - ensembling
+  - grouped-cv
+metric:
+  name: Matthews Correlation Coefficient (MCC)
+  summary: "Global Matthews correlation coefficient over binary contact decisions across all candidate player–player and player–ground steps under severe class imbalance."
+constraints: { runtime: "9 h", hardware: "1 × NVIDIA P100 or 2 × T4 (Kaggle)", internet: false, other: "Hidden test plays containing synchronised 59.94 fps broadcast video and 10 Hz Next Gen Stats tracking." }
+summary: "The competition asked participants to detect every tenth-of-a-second moment of player-to-player or player-to-ground contact during NFL plays by fusing multi-angle broadcast video with 10 Hz player-tracking telemetry. The winning three-stage pipeline splits player–player and player–ground contact into separate tracks, discards distant easy negatives with a fast XGBoost kinematic pre-filter, classifies 11- to 15-frame video crops with multi-scale 3D ResNet-CSN networks pretrained on IG65M and Kinetics-400, and fuses 3D CNN probabilities with temporal tracking windows in an XGBoost stacker."
+winningIdea: "Running 3D video networks over all 231 pairwise combinations of 22 players at every 10 Hz step is computationally impossible and overwhelmed by easy negatives. A lightweight tracking-only XGBoost pre-filter removes trivial non-contacts first, focusing multi-scale 3D ResNet-CSN video classifiers strictly on plausible collisions before separate player–player and player–ground temporal stackers tune MCC thresholds."
+solutions:
+  - rank: 1
+    team: nvnn
+    members: [{ name: "Nghia Nguyen", handle: "nvnnghia" }]
+    writeup: https://github.com/nvnnghia/1st_place_kaggle_player_contact_detection
+    code:
+      - { label: "1st-place full training pipeline", url: "https://github.com/nvnnghia/1st_place_kaggle_player_contact_detection" }
+      - { label: "1st-place Kaggle inference notebook", url: "https://www.kaggle.com/code/nvnnghia/nfl3-ensemble-w-pp-sub?scriptVersionId=121109062" }
+deployability:
+  score: 4
+  verdict: "The entire winning pipeline was trained on a single consumer RTX 3090 GPU and runs offline within Kaggle's 9-hour budget on synchronised broadcast video and Next Gen Stats telemetry. Operational league-wide deployment requires maintaining camera-to-helmet calibration and handling occluded pile-ups where neither Sideline nor Endzone cameras have a clear line of sight."
+  inference: "Coarse-to-fine XGBoost pre-filtering eliminates the vast majority of distant player pairs before video decoding and 3D CNN cropping, allowing multi-view ResNet-CSN inference + XGBoost stacking within 9 hours on Kaggle GPUs."
+  models: "Separate Player–Player (PP) and Player–Ground (PG) pipelines: Stage 1 XGBoost kinematic pre-filters, Stage 2 3D ResNet-CSN (ir-CSN-50 / CSN-152) over 11- or 15-frame ROI crops from Sideline and Endzone views, Stage 3 XGBoost temporal post-processing stackers."
+  training: "Trained on a single consumer NVIDIA RTX 3090 GPU using PyTorch, MMAction2 ResNet3dCSN pretrained weights (IG65M + Kinetics-400), and XGBoost."
+  externalData: "Pretrained IG65M / Kinetics-400 video weights from MMAction2 only."
+  licences:
+    code: "Public repository on GitHub (check repo licence before commercial reuse)."
+    data: "NFL / AWS competition dataset (restricted to competition and non-commercial research under Kaggle rules)."
+    weights: "Uses public MMAction2 pretrained 3D-CSN backbones; competition checkpoints reproducible from training scripts."
+  risks:
+    - "Video cropping depends on accurate helmet bounding-box detection and mapping of 2D camera boxes to 3D RFID player IDs; helmet-tracking misassignments during congested tackles cause the 3D CNN to inspect the wrong pair of players."
+    - "Broadcast camera pans, zoom changes, and player occlusions inside multi-player pile-ups limit purely visual confidence, requiring reliable fallback to kinematic deceleration signals."
+    - "MCC thresholds depend on the base prevalence of contact events and camera setup; transferring to college football or rugby requires recalibrating Stage 1 filters and Stage 3 thresholds."
+related:
+  - biohub-cell-tracking-during-development
+  - child-mind-institute-detect-sleep-states
+  - tensorflow-great-barrier-reef
+dataLinks:
+  - { label: "Kaggle competition data", url: "https://www.kaggle.com/competitions/nfl-player-contact-detection/data" }
+papers:
+  - { label: "Tran et al. (2019) Video Classification with Channel-Separated Convolutional Networks — CSN (ICCV)", url: "https://arxiv.org/abs/1904.02811" }
+priority: 33
+status: complete
+updated: "2026-12-09"
+---
+
+## Problem and player-safety context
+
+Understanding concussion mechanisms and lower-extremity injury risk in American football requires knowing not only *where* players move on the field, but *when* and *how* they collide with other players or strike the turf. The National Football League (NFL) collects 10 Hz RFID shoulder-pad tracking (**Next Gen Stats**) and multi-angle 59.94 fps game video for every play, yet manually labelling contact events frame by frame across thousands of plays is prohibitively slow.
+
+With 22 players on the field during a typical 6-second play (60 steps at 10 Hz), there are $\binom{22}{2} = 231$ unordered player pairs plus $22$ player-to-ground possibilities—**253 candidate contact rows per tenth of a second**, or more than 15,000 rows per play. Fewer than **1.5%** of those rows represent true contact. The NFL and AWS hosted this competition (939 teams) to automate contact detection by combining two imperfect modalities:
+
+- **10 Hz RFID tracking (`x, y, speed, acceleration, orientation, direction`):** never occluded and covers the entire field, but captures only 2D horizontal centre-of-mass motion. Two players standing 1.5 yards apart might be lunging in an outstretched tackle or running past each other untouched, and a player diving to the turf looks similar in 2D $(x, y)$ coordinates to a sharp deceleration cut.
+- **Synchronised broadcast video (`Sideline` and `Endzone` views, plus baseline helmet boxes):** shows limbs, tackles, and turf impacts directly, but suffers from perspective foreshortening, fast camera pans, and occlusion inside crowded line-of-scrimmage pile-ups.
+
+<MediaFigure
+  src="/images/reports/nfl-contact.jpg"
+  alt="Two NFL players colliding during a quarterback sack while surrounding players close in on the play"
+  caption="High-speed player-to-player and player-to-ground contact during an NFL play. Two-dimensional field coordinates alone cannot distinguish close proximity from physical tackle impact, making synchronised multi-view video essential alongside 10 Hz player tracking."
+  credit="Keith Allison"
+  license="CC BY-SA 2.0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Khalil_Mack_sacks_Kirk_Cousins.jpg"
+/>
+
+## Metric: Matthews Correlation Coefficient under extreme imbalance
+
+Submissions output a binary decision (`0` or `1`) for every `(game_play, step, nfl_player_id_1, nfl_player_id_2)` row (where `nfl_player_id_2 == "G"` denotes ground contact), scored by the **Matthews Correlation Coefficient (MCC)**.
+
+<Foundation id="matthews-correlation-coefficient" />
+
+Because true negatives overwhelm positives by roughly $70:1$, MCC behaves nearly like the geometric mean $\sqrt{P \cdot R}$ of precision and recall. Splitting the evaluation cleanly between **player–player (PP)** collisions and **player–ground (PG)** impacts—which have very different kinematics, visual cues, and positive base rates—and selecting separate probability cutoffs for each regime was a core lever across all top teams.
+
+## Winning solution: coarse-to-fine multimodal 3D CNN + GBDT (`nvnn`, 1st place)
+
+Nghia Nguyen (`nvnnghia`) won 1st place training on a single consumer **NVIDIA RTX 3090** GPU with a crisp three-stage coarse-to-fine architecture that treats player–player (PP) and player–ground (PG) contact as two dedicated pipelines.
+
+<Diagram
+  id="nfl-multimodal-contact"
+  caption="Three-stage multimodal architecture of nvnnghia (1st place): a kinematic XGBoost pre-filter removes distant non-contacts, multi-scale 3D ResNet-CSN models inspect 11- to 15-frame Sideline and Endzone video crops around surviving candidates, and separate PP and PG XGBoost temporal stackers produce final MCC-thresholded predictions."
+/>
+
+### Stage 1: Kinematic XGBoost pre-filter (`pre_p_xgb.py`, `pre_g_xgb.py`)
+
+Evaluating 3D video convolutions on every candidate pair in every play is both too slow for the 9-hour Kaggle GPU limit and actively harmful during training, because 95%+ of pairs are players separated by 10 to 40 yards. Stage 1 trains fast tabular **XGBoost** models purely on 10 Hz tracking kinematics:
+
+- For **PP pairs:** Euclidean distance, closing speed, relative velocity vectors, acceleration differentials, and rolling temporal windows of pairwise distance before and after step $t$.
+- For **PG events:** player speed, sudden deceleration spikes, directional jerk, and distance to the nearest opposing player (since tackles precede most ground impacts).
+
+Any candidate whose Stage 1 probability falls below a conservative low cutoff is immediately assigned `0` without ever touching video decoding or GPU inference. Preserving near-100% recall while pruning away the bulk of trivial negatives simultaneously accelerates inference and focuses the Stage 2 video models strictly on hard, close-quarters interactions.
+
+### Stage 2: Multi-scale 3D ResNet-CSN video classifier (`cnn/models/model_csn1.py`)
+
+For every candidate surviving Stage 1, the pipeline locates the player(s) in both **Sideline** and **Endzone** camera views using the provided helmet bounding boxes (interpolated across occluded steps), extracts a square spatial region of interest (ROI) centred on the interaction, and stacks **11 or 15 consecutive video frames** around step $t$ into a 3D spatiotemporal clip tensor `(B, 3, T, H, W)`.
+
+Instead of reducing video to 2D frame-by-frame CNNs, `nvnnghia` used **Channel-Separated 3D Convolutional Networks (`ResNet3dCSN` / `ir-CSN-50`, Tran et al., 2019)** initialised from large-scale IG65M + Kinetics-400 video pretraining in MMAction2. A subtle architectural detail in `NModel` pools **both stage-3 (`1024` channels) and stage-4 (`2048` channels)** 3D feature maps and concatenates them (`3072 → Dropout(0.5) → Linear(1)`), fusing finer spatial limb/helmet resolution from stage 3 with broader motion semantics from stage 4:
+
+```python title="cnn/models/model_csn1.py"
+class NModel(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        self.cfg = cfg
+
+        self.backbone = ResNet3dCSN(
+            pretrained2d=False,
+            in_channels = 3,
+            pretrained=None,
+            depth=int(cfg.model_name[1:-2]),
+            with_pool2=False,
+            bottleneck_mode=cfg.model_name[-2:],
+            norm_eval=False,
+            zero_init_residual=False)
+
+        self.final = nn.Linear(2048+1024, out_features=1)
+        if cfg.pool_type == 'avg':
+            self.avg_pool = nn.AdaptiveAvgPool3d((1, 1, 1))
+        else:
+            self.avg_pool = nn.AdaptiveMaxPool3d((1, 1, 1))
+        self.dropout = nn.Dropout(0.5)
+
+    def forward(self, x):
+        if x.size(1) == 1:
+            x = x.repeat(1, 3, 1, 1, 1)[:, :, :, :, :]
+        x = self.backbone(x)
+
+        x_fast = self.avg_pool(x[-2])
+        x_slow = self.avg_pool(x[-1])
+
+        x = torch.cat((x_slow, x_fast), dim=1)
+        x = self.dropout(x)
+        x = x.flatten(1)
+        x = self.final(x)
+        return {'out1': x, 'emb': x}
+```
+
+<Source href="https://github.com/nvnnghia/1st_place_kaggle_player_contact_detection/blob/main/cnn/models/model_csn1.py">
+  nvnnghia/1st_place_kaggle_player_contact_detection — cnn/models/model_csn1.py
+</Source>
+
+<Deep title="Why channel-separated 3D convolutions (ir-CSN) fit short sports clips" kind="ml">
+
+Standard 3D convolutions apply dense $3 \times 3 \times 3$ kernels across all input and output channels simultaneously, carrying massive parameter counts that overfit quickly on a few hundred sports plays. Interaction-reduced Channel-Separated Networks (`ir-CSN`, Tran et al., 2019) factorise every 3D bottleneck into a $1 \times 1 \times 1$ pointwise projection followed by a **depthwise** $3 \times 3 \times 3$ spatiotemporal convolution—directly analogous to MobileNet/ConvNeXt depthwise separable convolutions in 3D. Separating channel mixing from spatiotemporal motion filtering cuts FLOPs and regularises heavily, letting IG65M-pretrained weights adapt cleanly to 11–15 frame football tackle clips on a single RTX 3090.
+
+</Deep>
+
+### Stage 3: Temporal multimodal XGBoost stacker (`pp_p_xgb.py`, `pp_g_xgb.py`)
+
+Physical contact rarely lasts a single isolated 0.1-second tick: a block or tackle spans 3 to 15 consecutive steps, while a momentary visual occlusion can cause a single-step 3D CNN probability to dip briefly. Stage 3 feeds the out-of-fold 3D CNN probabilities from both camera views (Sideline and Endzone) together with their **lagged, lead, and rolling-window aggregates** ($t - k, \dots, t + k$) and the full 10 Hz tracking kinematics into separate **Player–Player** and **Player–Ground** XGBoost post-processing stackers.
+
+Finally, separate binary decision thresholds $\tau_{\text{PP}}$ and $\tau_{\text{PG}}$ are optimised on strictly play-grouped out-of-fold predictions (`GroupKFold` by `game_play`) to maximise global MCC.
+
+<Pipeline
+  steps={[
+    { tag: "Split", title: "Separate PP & PG", detail: "Treat player–player collisions and player–ground impacts as distinct regimes" },
+    { tag: "Filter", title: "XGBoost pre-filter", detail: "10 Hz tracking kinematics drop distant easy negatives at ~100% recall" },
+    { tag: "Vision", title: "3D ResNet-CSN", detail: "Multi-scale stage-3 + stage-4 pooling on 11–15 frame Sideline & Endzone ROI crops" },
+    { tag: "Fuse", title: "Temporal XGB stacker", detail: "Lead/lag smoothing of multi-view CNN probabilities + tracking → split MCC cutoffs" }
+  ]}
+  caption="End-to-end multimodal pipeline of nvnnghia (1st place), trained on a single RTX 3090."
+/>
+
+## Deployability assessment
+
+The coarse-to-fine decomposition is a textbook pattern for multimodal industrial video analytics (applicable equally to warehouse safety monitoring, autonomous driving near-miss auditing, and clinical fall detection):
+
+- **Compute efficiency:** by running 3D video networks *only* on pairs flagged by cheap 10 Hz telemetry, GPU decode and inference costs scale with actual close-quarters interactions rather than $O(N^2)$ players. Training the full winning pipeline required only a single consumer RTX 3090.
+- **Modality resilience:** fusing Sideline video, Endzone video, and RFID kinematics inside Stage 3 lets the model rely on tracking deceleration when a player is occluded inside a pile-up, and on visual contact when 2D tracking cannot resolve arm reach or falling posture.
+- **Upstream dependency:** in production deployment, end-to-end accuracy depends on the upstream helmet detector and 2D-to-3D player-identity matching system supplied by the league's broadcast pipeline.

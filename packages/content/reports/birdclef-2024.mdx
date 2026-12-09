@@ -67,13 +67,14 @@ related:
   - hms-harmful-brain-activity-classification
   - asl-fingerspelling
   - child-mind-institute-detect-sleep-states
+  - tensorflow-great-barrier-reef
 papers:
   - { label: "Google bird vocalization classifier (Kaggle Models / TF Hub)", url: "https://www.kaggle.com/models/google/bird-vocalization-classifier" }
 dataLinks:
   - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/birdclef-2024/data" }
   - { label: "Xeno-canto", url: "https://xeno-canto.org" }
 priority: 7
-updated: "2026-09-29"
+updated: "2026-12-09"
 ---
 
 ## Scientific background
@@ -81,6 +82,15 @@ updated: "2026-09-29"
 Bird populations are used as indicators of the state of an ecosystem, and many species are more easily heard than seen. In **passive acoustic monitoring**, autonomous recorders are left in the field for weeks, and the recordings are analysed afterwards. A recorder running continuously produces about 720 hours of audio in a month, more than experts can listen to. Automatic species identification converts the recordings into records of which species called, at what time and at which site.
 
 BirdCLEF 2024 was part of the LifeCLEF 2024 evaluation campaign. It concerned the **Western Ghats**, a mountain range along the west coast of India that is classed as a global biodiversity hotspot. Participants had to identify 182 bird species in recordings from sites in the range.
+
+<MediaFigure
+  src="/images/reports/soundscape-spectrogram.jpg"
+  alt="Ecological soundscape spectrogram from Mount Rainier National Park showing distinct time-frequency bands for birds, insects, wind, and aircraft"
+  caption="Passive acoustic monitoring soundscape spectrogram recorded by the US National Park Service. Converting 1D field audio into 2D time–frequency spectrograms separates high-frequency bird vocalisations from insect choruses and low-frequency environmental noise so compact 2D CNNs can classify overlapping species."
+  credit="US National Park Service"
+  license="Public domain"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Mount_Rainier_soundscape.jpg"
+/>
 
 <Deep title="Differences between training and test recordings" kind="domain">
 

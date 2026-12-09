@@ -64,6 +64,7 @@ deployability:
 related:
   - czii-cryo-et-object-identification
   - child-mind-institute-detect-sleep-states
+  - nfl-player-contact-detection
 papers:
   - { label: "Bragantini et al. (2024). Large-scale cell tracking in developmental biology with Ultrack.", url: "https://doi.org/10.1101/2023.08.18.553920" }
   - { label: "Stringer et al. (2021). Cellpose: a generalist algorithm for cellular segmentation. Nature Methods.", url: "https://doi.org/10.1038/s41592-020-01018-x" }
@@ -72,12 +73,21 @@ dataLinks:
   - { label: "Biohub - Cell Tracking During Development (Kaggle)", url: "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/data" }
 priority: 7
 status: complete
-updated: "2026-10-04"
+updated: "2026-12-09"
 ---
 
 ## Scientific background
 
 In developmental biology, understanding how a fertilised egg transforms into a complex organism requires tracking every cell as it divides, moves and differentiates. The zebrafish (*Danio rerio*) is a primary vertebrate model for this study: its embryos develop externally and are optically transparent, allowing optical microscopes to capture whole-embryo cell dynamics in vivo.
+
+<MediaFigure
+  src="/images/reports/zebrafish-embryo.jpg"
+  alt="Fluorescence micrograph of a developing zebrafish (Danio rerio) embryo stained with Acridine Orange showing dense cellular organisation"
+  caption="Fluorescence micrograph of a developing zebrafish embryo (Danio rerio). Optical transparency makes zebrafish the primary vertebrate model for 4D light-sheet microscopy, where tens of thousands of crowded nuclei divide and migrate simultaneously."
+  credit="Marco Boschin"
+  license="CC BY 4.0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Embryo_of_Zebrafish.jpg"
+/>
 
 <Deep title="Light-sheet microscopy and volumetric embryogenesis" kind="domain">
 
@@ -196,6 +206,11 @@ Calibration to the estimated global density $N_{\mathrm{est}}$ is necessary to a
 ## Winning solution
 
 Sergio Alvarez took first place with a solo score of **0.97759**. The pipeline uses a tracking-by-detection framework in four stages:
+
+<Diagram
+  id="biohub-lineage"
+  caption="Sergio Alvarez's 4D zebrafish cell-tracking architecture: a 3D U-Net with Cellpose vector flows locates nuclei, Soon Net predicts mitosis across 3-frame crops, a LightGlue-style cross-attention transformer scores temporal links, and greedy decoding builds the lineage tree."
+/>
 
 <Pipeline steps={[
   {tag: "Stage 1", title: "3D U-Net detection", detail: "Cellpose-style vector flow head + foreground probability, 3D MAE pretraining"},
@@ -322,6 +337,17 @@ This greedy decoding processes candidate edges in $\mathcal{O}(E \log E)$ time, 
 </Deep>
 
 ## Other top solutions
+
+<Bars
+  data={[
+    ["3rd place: yu4u (2.5D/3D SegResNet + optical flow + min-cost flow)", 0.96714],
+    ["2nd place: Soheil Ayati (3D segmentation + Kalman association)", 0.97041],
+    ["1st place: Sergio Alvarez (3D U-Net + Soon Net + LightGlue)", 0.97759]
+  ]}
+  domain={[0.96, 0.982]}
+  highlight={2}
+  caption="Composite tracking-and-division score (Adjusted Edge Jaccard + 0.1 × Division Jaccard) for the top three solutions."
+/>
 
 ### 2nd Place: Soheil Ayati (0.97041)
 Soheil Ayati secured second place with a score of 0.97041, combining 3D morphological segmentation with motion-compensated Kalman associations and calibrated division heuristics.

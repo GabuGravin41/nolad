@@ -58,6 +58,7 @@ related:
   - prostate-cancer-grade-assessment
   - uw-madison-gi-tract-image-segmentation
   - siim-acr-pneumothorax-segmentation
+  - google-research-identify-contrails-reduce-global-warming
 papers:
   - { label: "Xie E. et al. (2021). SegFormer: simple and efficient design for semantic segmentation with transformers.", url: "https://arxiv.org/abs/2105.15203" }
   - { label: "Berman M., Rannen Triki A., Blaschko M.B. (2018). The Lovász-Softmax loss: a tractable surrogate for the optimization of the intersection-over-union measure in neural networks.", url: "https://arxiv.org/abs/1705.08790" }
@@ -69,7 +70,7 @@ dataLinks:
   - { label: "Human Protein Atlas", url: "https://www.proteinatlas.org/" }
   - { label: "HuBMAP portal", url: "https://portal.hubmapconsortium.org/" }
 priority: 21
-updated: "2026-10-01"
+updated: "2026-12-09"
 ---
 
 ## Background
@@ -77,6 +78,15 @@ updated: "2026-10-01"
 The human body contains around 37 trillion cells. Projects such as the NIH's **Human BioMolecular Atlas Program (HuBMAP)** and Sweden's **Human Protein Atlas (HPA)** aim to map where cells and proteins are in healthy tissue, organ by organ. Such maps are organised around **functional tissue units (FTUs)**: the smallest repeating structures that perform an organ's function, such as the kidney's glomeruli (more than a million per kidney). Locating FTUs automatically in tissue images is a first step for any quantitative atlas.
 
 This competition, a follow-up to two earlier HuBMAP competitions on kidney glomeruli, asked for one model that segments FTUs across **five organs** and generalises across laboratories.
+
+<MediaFigure
+  src="/images/reports/glomerulus-histology.jpg"
+  alt="PAS-stained histological micrograph of a human renal corpuscle showing the spherical capillary tuft of a kidney glomerulus surrounded by tubules"
+  caption="Histological micrograph of a PAS-stained kidney glomerulus (renal corpuscle)—one of the five functional tissue units segmented in HuBMAP + HPA. Variation between HPA immunohistochemical staining and HuBMAP H&E/PAS staining across laboratories drove the domain-shift problem."
+  credit="Ed Uthman"
+  license="CC BY-SA 2.0"
+  sourceUrl="https://commons.wikimedia.org/wiki/File:Renal_corpuscle.jpg"
+/>
 
 <Deep title="The five functional tissue units" kind="domain">
 
@@ -202,6 +212,18 @@ Whole images, **ignoring the pixel size**, with horizontal-flip TTA at scales ar
 | **Total** | **0.8356** | **0.8272** |
 
 The contributions add up to the overall mean Dice; they reflect both per-organ accuracy and how many test images each organ had.
+
+<Bars
+  data={[
+    ["4th-place public baseline (CoaT, public)", 0.81],
+    ["Winner 6-model ensemble (public)", 0.8272],
+    ["Winner best single SegFormer MiT-B4 (private)", 0.828],
+    ["Winner 6-model SegFormer ensemble (private)", 0.8356]
+  ]}
+  domain={[0.8, 0.845]}
+  highlight={3}
+  caption="Comparison of single-model and ensemble Dice scores reported by opusen (1st place); a single MiT-B4 with stain and scale augmentation already reached 0.828 on the HuBMAP-dominated private set."
+/>
 
 ## Fourth place: stain normalisation
 

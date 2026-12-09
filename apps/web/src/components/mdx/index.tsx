@@ -2,7 +2,7 @@ import type { MDXComponents } from "mdx/types";
 import { Deep } from "./Deep";
 import { Callout } from "./Callout";
 import { Pipeline } from "./Pipeline";
-import { Figure, Facts, Source } from "./Figure";
+import { Figure, MediaFigure, Facts, Source } from "./Figure";
 import { Plot } from "./Plot";
 import { Bars } from "./Bars";
 import { Foundation } from "./Foundation";
@@ -13,6 +13,7 @@ export const mdxComponents: MDXComponents = {
   Callout,
   Pipeline,
   Figure,
+  MediaFigure,
   Facts,
   Source,
   Plot,
