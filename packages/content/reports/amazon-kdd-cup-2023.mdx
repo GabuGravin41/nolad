@@ -1,0 +1,187 @@
+---
+slug: amazon-kdd-cup-2023
+title: "Amazon KDD Cup 2023 Multilingual Session Recommendation (2023)"
+shortTitle: Amazon KDD Cup 2023
+kaggleSlug: amazon-kdd-cup-23-multilingual-recommendation-challenge
+kaggleUrl: https://www.aicrowd.com/challenges/amazon-kdd-cup-23-multilingual-recommendation-challenge
+platform: AIcrowd
+year: 2023
+dates: { start: "2023-03-15", end: "2023-06-09" }
+host: Amazon Science and KDD Cup 2023 (hosted on AIcrowd)
+domain: business-operations
+dataTypes: [text, tabular]
+taskTypes: [retrieval-matching]
+field: Multilingual e-commerce session recommendation
+modality: [Multilingual user browsing sessions and rich product attributes across 6 locales]
+tasks: [next-item retrieval and ranking across high- and low-resource locales]
+techniques:
+  - retrieval-and-ranking
+  - transformers
+  - pretrained-embeddings
+  - gradient-boosting
+  - ensembling
+  - external-data
+metric:
+  name: Mean Reciprocal Rank (MRR@100)
+  summary: "Mean reciprocal rank of the true next interacted product within the top 100 submitted product IDs for each shopping session."
+constraints: { runtime: "Predictions submitted as ranked top-100 lists per session on AIcrowd", hardware: "Participants' own hardware", internet: true }
+summary: "Hosted on AIcrowd for KDD Cup 2023 on the Amazon-M2 dataset, the competition asked participants to predict the next product in multilingual shopping sessions across three high-resource locales (German, Japanese, UK English) and three underrepresented locales (Spanish, French, Italian) scored by Mean Reciprocal Rank. The NVIDIA Merlin team (Chris Deotte, Kazuki Onodera, Jean-François Puget, Benedikt Schifferer and Gilberto Titericz) won all main tracks with a three-stage pipeline—combining co-visitation graphs, contrastive neural embeddings and multi-task multilingual Transformers for retrieval, followed by XGBoost and CatBoost reranking and cross-locale ensembling."
+winningIdea: "Combining fast statistical co-visitation transition matrices with contrastive neural embeddings and multilingual Transformers captures both collaborative behavioural patterns and product-text semantics across six languages, while XGBoost and CatBoost rerankers optimise MRR directly over the merged candidate pool and transfer signal from high-resource to underrepresented locales."
+solutions:
+  - rank: 1
+    team: NVIDIA Merlin
+    members:
+      - { name: "Chris Deotte" }
+      - { name: "Kazuki Onodera" }
+      - { name: "Jean-François Puget" }
+      - { name: "Benedikt Schifferer" }
+      - { name: "Gilberto Titericz" }
+    writeup: https://openreview.net/forum?id=J3wj55kK5t
+    code:
+      - { label: "Winning paper (KDD Cup 2023 Workshop, OpenReview)", url: "https://openreview.net/forum?id=J3wj55kK5t" }
+      - { label: "Amazon-M2 official dataset repository", url: "https://github.com/HaitaoMao/Amazon-M2-Session-Recommendation" }
+deployability:
+  score: 4
+  verdict: "The retrieve-then-rerank pattern (sparse co-visitation + approximate nearest-neighbour embeddings → GBDT reranker) is the standard architecture of production e-commerce recommenders, serving sub-50 ms latencies when trimmed to 1–2 retrievers and one ranker. The full competition ensemble trades latency for leaderboard MRR."
+  inference: "Fast online lookup from precomputed co-visitation tables and vector indices followed by GBDT scoring of ~100 candidates in tens of milliseconds."
+  models: "Co-visitation transition matrices, contrastive embedding retrievers, multi-task multilingual Transformers, and XGBoost/CatBoost rerankers."
+  training: "GPU-accelerated training (NVIDIA Merlin / RAPIDS cuDF + PyTorch) over millions of sessions and >1.4M products."
+  externalData: "Pretrained multilingual language models for product titles and descriptions."
+  licences:
+    code: "Winning paper published openly on OpenReview; Amazon-M2 dataset archived publicly on GitHub."
+    data: "Amazon-M2 Multilingual Shopping Session Dataset (research licence; see repository)."
+    weights: "Retrain with open-source XGBoost, CatBoost and Hugging Face multilingual transformers."
+  risks:
+    - "Co-visitation matrices suffer on brand-new cold-start products with zero session history; multilingual text/embedding retrievers must carry those items."
+    - "Cross-locale transfer relies on shared product identifiers or multilingual text alignment, which degrades when catalogues are completely disjoint across markets."
+    - "Offline next-click MRR does not measure downstream purchase conversion, diversity or popularity bias."
+related:
+  - otto-recommender-system
+  - eedi-mining-misconceptions-in-mathematics
+  - m5-forecasting-accuracy
+papers:
+  - { label: "Deotte C., Onodera K., Puget J.-F., Schifferer B., Titericz G. (2023). Winning Amazon KDD Cup '23. KDD Cup 2023 Workshop (OpenReview).", url: "https://openreview.net/forum?id=J3wj55kK5t" }
+  - { label: "Jin W. et al. (2023). Amazon-M2: A Multilingual Multi-locale Shopping Session Dataset for Recommendation and Text Generation. NeurIPS Datasets and Benchmarks.", url: "https://arxiv.org/abs/2307.09688" }
+dataLinks:
+  - { label: "Competition page (AIcrowd)", url: "https://www.aicrowd.com/challenges/amazon-kdd-cup-23-multilingual-recommendation-challenge" }
+  - { label: "Amazon-M2 dataset (GitHub)", url: "https://github.com/HaitaoMao/Amazon-M2-Session-Recommendation" }
+priority: 9
+updated: "2026-12-10"
+---
+
+## Background
+
+Most online shopping sessions come from anonymous or infrequent visitors whose intent must be inferred from the handful of products they viewed in the last few minutes rather than a multi-year user profile. Global retailers face an additional hurdle: large markets (such as Germany, Japan and the United Kingdom) accumulate millions of sessions, whereas newer or smaller locales (such as Spain, France and Italy in the benchmark) have orders of magnitude fewer behavioural interactions.
+
+Amazon Science released the **Amazon-M2** multilingual shopping session dataset for **KDD Cup 2023** on **AIcrowd**, evaluating next-product recommendation across high-resource locales (Task 1), underrepresented locales requiring cross-locale transfer (Task 2), and product-title generation (Task 3).
+
+## Data
+
+**Amazon-M2** (Jin et al., 2023) contains over **3.6 million user sessions** and **1.4 million unique products** across six locales:
+
+- **High-resource locales (Task 1):** Germany (`DE`), Japan (`JP`) and United Kingdom (`UK`);
+- **Underrepresented locales (Task 2):** Spain (`ES`), France (`FR`) and Italy (`IT`), with far fewer training sessions.
+
+Unlike purely anonymised ID-only recommendation datasets such as OTTO, every product in Amazon-M2 carries rich **multilingual metadata**: product title, brand, colour, size, price, material and textual description. Bridging collaborative session co-occurrence with multilingual product text was the central modelling challenge.
+
+## Evaluation metric
+
+For each test session $s \in \{1, \dots, N\}$, a submission ranks up to $K = 100$ candidate product IDs. Let $r_s \in \{1, \dots, 100\}$ be the rank of the single true next interacted product (with $1/r_s = 0$ if it does not appear in the top 100). **Mean Reciprocal Rank (MRR@100)** is
+
+$$
+\mathrm{MRR}@100 = \frac{1}{N}\sum_{s=1}^{N} \frac{1}{r_s} .
+$$
+
+<Foundation id="ranking-metrics-map-recall" />
+
+<Deep title="Why MRR rewards top-1 precision far more steeply than Recall@20" kind="math">
+
+Compare the marginal reward of moving the true next product up in the ranked list under **MRR** versus **Recall@20** (used in OTTO):
+
+| Rank $r$ | MRR value $1/r$ | Gain from moving $r \to r-1$ | Recall@20 value |
+| --- | --- | --- | --- |
+| 1 | 1.000 | +0.500 (from rank 2) | 1.000 |
+| 2 | 0.500 | +0.167 (from rank 3) | 1.000 |
+| 3 | 0.333 | +0.083 (from rank 4) | 1.000 |
+| 10 | 0.100 | +0.011 (from rank 11) | 1.000 |
+| 20 | 0.050 | +0.002 (from rank 21) | 1.000 |
+
+Moving the true product from rank 2 to rank 1 adds **+0.500**—ten times more than moving it from rank 100 into rank 20 (+0.050). Consequently, Stage 1 retrieval needs high recall (getting the right item into the candidate pool), while Stage 2 reranking must focus aggressively on resolving close ties among the **top 3–5 candidates**.
+</Deep>
+
+## Winning solution
+
+The **NVIDIA Merlin** team—Chris Deotte, Kazuki Onodera, Jean-François Puget, Benedikt Schifferer and Gilberto Titericz—swept first place across all main tracks and published their architecture in *Winning Amazon KDD Cup '23* (Deotte et al., 2023).
+
+<Pipeline steps={[
+  {tag: "Retrieve 1", title: "Co-visitation graphs", detail: "weighted item-to-item transition counts from session histories"},
+  {tag: "Retrieve 2", title: "Contrastive embeddings", detail: "dense item representations retrieved by nearest-neighbour similarity"},
+  {tag: "Retrieve 3", title: "Multilingual Transformers", detail: "multi-task sequential encoders combining session order & product text"},
+  {tag: "Rerank", title: "XGBoost & CatBoost", detail: "score merged candidates with retrieval, text-similarity & session features"},
+  {tag: "Transfer", title: "Cross-locale ensembling", detail: "shares catalogue & multilingual representations into ES, FR and IT"}
+]} caption="NVIDIA Merlin's 1st-place Retrieve → Rerank → Ensemble pipeline for Amazon KDD Cup 2023." />
+
+<Diagram
+  id="amazon-kdd23-session"
+  caption="NVIDIA Merlin's 1st-place AIcrowd Amazon KDD Cup 2023 architecture: co-visitation transition graphs, contrastive embeddings and multi-task multilingual Transformers generate candidates across 6 locales, reranked by XGBoost and CatBoost with cross-locale transfer to maximise MRR."
+/>
+
+<Foundation id="gradient-boosting" />
+
+### Stage 1: Multi-paradigm candidate retrieval
+
+Relying on any single retriever leaves blind spots: co-visitation misses cold-start or rare products, while text embeddings miss pure collaborative patterns (such as pairing a phone case with a screen protector whose titles share few words). NVIDIA Merlin therefore unioned candidates from three complementary families:
+
+1. **Co-visitation and transition matrices:** frequency- and recency-weighted item-to-item transitions extracted rapidly with GPU dataframes (cuDF), distinguishing immediate next-step transitions ($a \to b$) from symmetric session co-occurrence.
+2. **Contrastive neural embeddings:** item and session embeddings trained with contrastive losses so co-occurring products cluster closely in cosine space.
+3. **Multilingual multi-task Transformers:** sequence models attending over session items together with rich textual product attributes (titles, brands, prices) shared across languages—essential for **Task 2**, where Spanish, French and Italian training sessions were scarce.
+
+### Stage 2: GBDT reranking and cross-locale transfer
+
+Every retrieved `(session, candidate)` pair is featurised with:
+
+- retrieval scores and ranks from every Stage-1 generator (co-visitation weights, cosine similarities, Transformer probabilities);
+- attribute consistency between the candidate and the session's recent items (same brand, price ratio, colour/size match, text embedding similarity);
+- global and locale-specific item popularity, recency and session-position features.
+
+**XGBoost** and **CatBoost** ranking/classification models trained on these merged pools directly resolved top-of-list orderings for MRR. Ensembling diverse rankers alongside cross-locale transfer features carried first place on both high-resource (Task 1) and underrepresented locales (Task 2).
+
+<Deep title="Recency-weighted directed co-visitation graph illustration" kind="code">
+
+A Nolad illustration of building a directed, recency-weighted item transition table for fast Stage-1 session candidate generation.
+
+```python
+from collections import defaultdict
+
+def build_directed_covisit(sessions, decay: float = 0.7):
+    """sessions: iterable of ordered item-id lists. Weights nearby forward transitions higher."""
+    weights = defaultdict(lambda: defaultdict(float))
+    for seq in sessions:
+        L = len(seq)
+        for i in range(L):
+            src = seq[i]
+            # Look ahead up to 3 steps with geometric decay
+            for step in range(1, min(4, L - i)):
+                dst = seq[i + step]
+                if src != dst:
+                    weights[src][dst] += decay ** (step - 1)
+    return weights
+```
+</Deep>
+
+## Comparison with other competitions
+
+- **OTTO Recommender System** (Kaggle) is the closest sibling in this catalogue: both use two-stage **co-visitation + neural retrieval → GBDT reranking**, while Amazon KDD Cup 2023 adds **multilingual product text** and **cross-locale transfer** under steeper top-1 MRR scoring.
+- **Eedi Mining Misconceptions in Mathematics** similarly pairs dense neural retrieval with high-capacity reranking under a top-heavy ranking metric (MAP@25).
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | Multi-GPU workstation (RAPIDS cuDF, PyTorch, XGBoost, CatBoost) over 3.6M sessions. |
+| Production e-commerce | One precomputed co-visitation table + one FAISS/HNSW multilingual embedding index + one LightGBM/XGBoost reranker serves top-20 recommendations in under 30 ms. |
+| New-market launch | Multilingual text embeddings provide immediate cold-start recall before local click logs accumulate. |
+
+<Callout kind="deploy" title="Reduced configuration">
+A directed co-visitation graph plus one pretrained multilingual text/embedding retriever feeding a single XGBoost or CatBoost ranker captures the core KDD Cup 2023 architecture at production latency while handling cold-start items and smaller regional locales gracefully.
+</Callout>

@@ -14,6 +14,7 @@ export default function ReportsPage() {
   const reports = getAllReports().map((r) => ({
     slug: r.meta.slug,
     title: r.meta.shortTitle,
+    platform: r.meta.platform,
     year: r.meta.year,
     domain: r.meta.domain,
     dataTypes: r.meta.dataTypes,

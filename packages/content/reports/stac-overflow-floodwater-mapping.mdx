@@ -1,0 +1,169 @@
+---
+slug: stac-overflow-floodwater-mapping
+title: "STAC Overflow Map Floodwater from Radar Imagery (2021)"
+shortTitle: STAC Overflow Flood Mapping
+kaggleSlug: stac-overflow-floodwater-mapping
+kaggleUrl: https://www.drivendata.org/competitions/81/detect-flood-water/
+platform: DrivenData
+year: 2021
+dates: { start: "2021-07-01", end: "2021-09-30" }
+host: DrivenData with Microsoft AI for Earth and Cloud to Street
+domain: earth-climate-energy
+dataTypes: [images, tabular]
+taskTypes: [segmentation]
+field: Disaster response and satellite flood mapping
+modality: [Sentinel-1 SAR radar imagery (VV/VH) and NASADEM topographic elevation]
+tasks: [binary floodwater semantic segmentation]
+techniques:
+  - semantic-segmentation
+  - remote-sensing-fusion
+  - unet
+  - gradient-boosting
+  - ensembling
+  - threshold-tuning
+metric:
+  name: Intersection over Union (IoU / Jaccard)
+  summary: "Global binary Intersection over Union between predicted and reference floodwater masks across unseen disaster events worldwide."
+constraints: { runtime: "Predictions submitted as GeoTIFF masks; prize winners required to release reproducible MIT-licensed code", hardware: "Participants' own hardware", internet: true }
+summary: "Hosted on DrivenData with Microsoft AI for Earth and Cloud to Street, STAC Overflow asked participants to map floodwater across global flood events using all-weather Sentinel-1 synthetic aperture radar (SAR) imagery and NASADEM elevation accessed via the Microsoft Planetary Computer STAC API. First-place winner Team Moscow Hares (Daniil Stepanov and Anna Belyaeva) combined U-Net semantic segmentation networks with CatBoost pixel classifiers using element-wise maximum fusion rather than simple averaging, scoring 0.899 public IoU and 0.809 private IoU with MIT-licensed code."
+winningIdea: "Calm floodwater reflects C-band radar away from the satellite, appearing dark in VV and VH backscatter while sitting in low-lying topographic basins. Combining spatial U-Net decoders with CatBoost pixel classifiers over radar and NASADEM elevation features—and fusing their predictions by taking the element-wise maximum rather than averaging—captures both broad inundated floodplains and crisp topographic water boundaries."
+solutions:
+  - rank: 1
+    team: Moscow Hares
+    members:
+      - { name: "Daniil Stepanov", handle: "sweetlhare" }
+      - { name: "Anna Belyaeva", handle: "Belass" }
+    writeup: https://github.com/drivendataorg/stac-overflow
+    code:
+      - { label: "Official DrivenData MIT winners repository", url: "https://github.com/drivendataorg/stac-overflow" }
+deployability:
+  score: 5
+  verdict: "The MIT-licensed winning pipeline ingests freely available Sentinel-1 SAR imagery and NASADEM elevation from Microsoft's Planetary Computer STAC API—working through heavy storm clouds when optical satellites are blind—and runs rapidly on standard cloud GPUs for emergency flood response."
+  inference: "Standard 2D U-Net + CatBoost pixel inference over 512 × 512 SAR chips; maps entire flood basins in minutes on one GPU."
+  models: "Ensemble of U-Net segmentation models and CatBoost gradient-boosted pixel classifiers combined by element-wise maximum."
+  training: "Trains on single-GPU workstations using Sentinel-1 VV/VH and NASADEM auxiliary bands."
+  externalData: "NASADEM elevation and public STAC topographic/water layers via Microsoft Planetary Computer."
+  licences:
+    code: "MIT licence (drivendataorg/stac-overflow)."
+    data: "Sen1Floods11 / Cloud to Street open disaster dataset via Planetary Computer."
+    weights: "Reproducible from the official MIT-licensed DrivenData repository."
+  risks:
+    - "Public IoU (0.899) dropped to private IoU (0.809) on held-out flood geographies, illustrating domain shift across urban, forested and arid floodplains."
+    - "Urban buildings and dense flooded tree canopies cause double-bounce SAR backscatter that appears bright rather than dark, reducing recall in cities and jungles."
+    - "Flat arid sand, airport runways and radar shadows behind steep mountains also exhibit low backscatter and can cause false-positive flood alarms without topographic context."
+related:
+  - the-biomassters
+  - kelp-wanted-segmenting-kelp-forests
+  - google-research-identify-contrails-reduce-global-warming
+papers:
+  - { label: "Bonafilia D., Tellman B., Anderson T., Issenberg E. (2020). Sen1Floods11: A georeferenced dataset to train and test deep learning flood algorithms for Sentinel-1. CVPR EarthVision Workshop.", url: "https://openaccess.thecvf.com/content_CVPRW_2020/html/w11/Bonafilia_Sen1Floods11_A_Georeferenced_Dataset_to_Train_and_Test_Deep_Learning_CVPRW_2020_paper.html" }
+dataLinks:
+  - { label: "Competition page (DrivenData)", url: "https://www.drivendata.org/competitions/81/detect-flood-water/" }
+  - { label: "Official winners repository (GitHub)", url: "https://github.com/drivendataorg/stac-overflow" }
+priority: 10
+updated: "2026-12-10"
+---
+
+## Scientific background
+
+Floods affect more people worldwide than any other natural hazard. Rapid inundation mapping guides emergency rescue, damage assessment and humanitarian aid, yet optical satellites such as Landsat and Sentinel-2 are almost useless during active storms because thick cloud cover blocks visible and infrared light.
+
+**Synthetic Aperture Radar (SAR)** satellites such as ESA's **Sentinel-1** transmit C-band microwaves that pass directly through clouds day and night. Smooth open water acts like a specular mirror, reflecting radar pulses away from the satellite so flooded areas appear strongly dark in VV and VH backscatter; rough land surfaces scatter energy back toward the sensor. **STAC Overflow**—hosted on **DrivenData** with **Microsoft AI for Earth** and **Cloud to Street**—challenged competitors to segment floodwater globally from Sentinel-1 SAR imagery and auxiliary topography queried via the SpatioTemporal Asset Catalog (**STAC**) API.
+
+## Data
+
+Each training and test chip provides dual-polarisation **Sentinel-1 SAR** imagery (VV and VH backscatter bands) over global flood events, paired with hand-labelled binary water/flood masks and auxiliary georeferenced layers accessible through the Microsoft Planetary Computer—most importantly **NASADEM** elevation. Held-out test chips come from distinct geographic flood events, testing cross-region generalisation (reflected in the gap between 0.899 public IoU and 0.809 private IoU).
+
+## Evaluation metric
+
+Submissions were evaluated by global **Intersection over Union (IoU)**—also called the Jaccard index—over valid (non-masked) pixels:
+
+$$
+\mathrm{IoU} = \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FP} + \mathrm{FN}} .
+$$
+
+<Foundation id="dice-and-overlap" />
+
+<Deep title="Element-wise maximum fusion versus arithmetic averaging under IoU" kind="math">
+
+Let $p_A(x), p_B(x) \in [0, 1]$ be the flood probability maps from a U-Net ($A$) and a CatBoost classifier ($B$) at pixel $x$, thresholded at $\tau$.
+
+- Under **arithmetic averaging**, $\tfrac12(p_A + p_B) \ge \tau$ requires both models to agree moderately or one model to be strongly confident.
+- Under **element-wise maximum fusion**, $\max(p_A, p_B) \ge \tau$ flags pixel $x$ whenever **either** model exceeds $\tau$, equivalent to taking the set union $S_A \cup S_B$ of their binary masks.
+
+Let $S_A$ and $S_B$ be high-precision masks that miss complementary subsets of true flood pixels (for instance, U-Net misses narrow low-lying drainage channels smoothed by downsampling, while CatBoost misses speckly open water where local spatial context is needed). Suppose $S_A$ captures 70% of true water with 5% false positives, and $S_B$ adds 15% newly recalled true water pixels at the cost of only 3% new false positives. Taking the union raises recall from 0.70 to 0.85 while raising false positives from 0.05 to 0.08:
+
+$$
+\mathrm{IoU}_A = \frac{0.70}{0.70 + 0.05 + 0.30} = 0.667,
+\qquad
+\mathrm{IoU}_{A \cup B} = \frac{0.85}{0.85 + 0.08 + 0.15} = 0.787 .
+$$
+
+Whenever two diverse predictors have high precision and complementary false-negative modes, maximum fusion increases IoU more than probability averaging.
+</Deep>
+
+## Winning solution
+
+**Team Moscow Hares** (Daniil Stepanov, `sweetlhare`, and Anna Belyaeva, `Belass`) won first place on DrivenData with **0.899 public IoU** and **0.809 private IoU**, publishing their MIT-licensed code in `drivendataorg/stac-overflow`.
+
+<Pipeline steps={[
+  {tag: "Inputs", title: "Sentinel-1 SAR + NASADEM", detail: "VV, VH radar backscatter paired with topographic elevation from STAC"},
+  {tag: "Branch A", title: "U-Net segmentation models", detail: "captures spatial continuity and suppresses radar speckle noise"},
+  {tag: "Branch B", title: "CatBoost pixel classifiers", detail: "sharp non-linear thresholds over radar polarisation & elevation features"},
+  {tag: "Fuse", title: "Element-wise maximum fusion", detail: "max(p_UNet, p_CatBoost) outperforms plain averaging → 0.809 private IoU"}
+]} caption="Team Moscow Hares' 1st-place MIT-licensed solution for DrivenData STAC Overflow." />
+
+<Diagram
+  id="stac-overflow-flood"
+  caption="Team Moscow Hares' 1st-place DrivenData STAC Overflow pipeline: Sentinel-1 VV/VH radar and NASADEM elevation bands feed parallel U-Net segmentation networks and CatBoost pixel classifiers, combined via element-wise maximum fusion to reach 0.899 public and 0.809 private IoU."
+/>
+
+<Foundation id="unet" />
+
+<Foundation id="gradient-boosting" />
+
+### Hybrid CNN–GBDT architecture and maximum fusion
+
+Radar flood detection faces two opposite error modes:
+
+1. **Radar speckle noise** creates isolated dark pixels over dry land that fool pixel-wise classifiers; **U-Net** encoder–decoders aggregate spatial context over hundreds of metres to distinguish coherent flooded basins from speckle.
+2. **Spatial downsampling** in CNNs blurs narrow flooded valleys and sharp topographic embankments; **CatBoost** classifiers operating on per-pixel VV/VH backscatter, polarisation ratios and **NASADEM** elevation features preserve exact pixel-level physics boundaries.
+
+By combining U-Net predictions with CatBoost classifiers and taking their **element-wise maximum** rather than a simple average, Team Moscow Hares captured fine-grained flooded pixels missed by convolutional smoothing while retaining the spatial cleanliness of U-Net predictions across open floodplains.
+
+<Deep title="SAR backscatter and elevation feature illustration for CatBoost" kind="code">
+
+A Nolad illustration of building compact per-pixel SAR + elevation features for gradient-boosted flood classification.
+
+```python
+import numpy as np
+
+def sar_pixel_features(vv: np.ndarray, vh: np.ndarray, dem: np.ndarray, eps: float = 1e-6):
+    """vv, vh, dem: 2D arrays of shape (H, W). Returns tabular matrix (H*W, 6)."""
+    vv_f = vv.ravel()
+    vh_f = vh.ravel()
+    dem_f = dem.ravel()
+    # Polarisation difference & ratio separate specular water from rough vegetation
+    diff = vv_f - vh_f
+    ratio = vh_f / (vv_f + eps)
+    # Local relief relative to chip median elevation flags low-lying basins
+    rel_dem = dem_f - np.nanmedian(dem_f)
+    return np.column_stack([vv_f, vh_f, diff, ratio, dem_f, rel_dem])
+```
+</Deep>
+
+## Comparison with other competitions
+
+- **The BioMassters** and **Kelp Wanted** (also on DrivenData) reinforce a recurring remote-sensing pattern: pairing spatial U-Net/transformer backbones with gradient-boosted trees or auxiliary topography (DEM) consistently improves Earth-observation segmentation.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | Single-GPU training; reproducible MIT-licensed code in `drivendataorg/stac-overflow`. |
+| Humanitarian disaster response | Triggered automatically via Planetary Computer STAC whenever Sentinel-1 passes over a storm zone; delivers all-weather inundation maps within minutes. |
+| Urban flood monitoring | Combine with high-resolution building footprints or pre-flood reference SAR images (change detection) to recover flooded streets hidden by double-bounce radar returns. |
+
+<Callout kind="deploy" title="Reduced configuration">
+Clone `drivendataorg/stac-overflow` (MIT licence) and pair one Sentinel-1 + NASADEM U-Net with a lightweight CatBoost pixel classifier. Include pre-flood baseline water masks in production so permanent rivers and lakes are separated cleanly from newly inundated floodwater.
+</Callout>

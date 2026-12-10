@@ -43,6 +43,14 @@ import {
   LuxAiGridnetImpala,
   M5DrfamPooling,
 } from "./diverse";
+import {
+  AirqoKampalaPm25,
+  AmazonKdd23Session,
+  Brats2020NnunetRegions,
+  KelpWantedEnsemble,
+  MagnetDstBilstm,
+  StacOverflowFlood,
+} from "./communities";
 
 /** Figures drawn for Nolad, referenced from MDX by id. */
 const registry: Record<string, () => ReactNode> = {
@@ -82,6 +90,12 @@ const registry: Record<string, () => ReactNode> = {
   "kuzushiji-cascade-hrnet": KuzushijiCascadeHrnet,
   "biomassters-sar-optical": BiomasstersSarOptical,
   "cgiar-maize-indices": CgiarMaizeIndices,
+  "magnet-dst-bilstm": MagnetDstBilstm,
+  "kelp-wanted-ensemble": KelpWantedEnsemble,
+  "stac-overflow-flood": StacOverflowFlood,
+  "airqo-kampala-pm25": AirqoKampalaPm25,
+  "amazon-kdd23-session": AmazonKdd23Session,
+  "brats2020-nnunet-regions": Brats2020NnunetRegions,
 };
 
 export const diagramIds = Object.keys(registry);

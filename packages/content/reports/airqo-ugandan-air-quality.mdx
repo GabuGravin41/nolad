@@ -1,0 +1,173 @@
+---
+slug: airqo-ugandan-air-quality
+title: "AirQo Ugandan Air Quality Forecast Challenge (2020)"
+shortTitle: AirQo Kampala PM2.5 Forecast
+kaggleSlug: airqo-ugandan-air-quality-forecast-challenge
+kaggleUrl: https://zindi.world/competitions/airqo-ugandan-air-quality-forecast-challenge
+platform: Zindi
+year: 2020
+dates: { start: "2020-03-14", end: "2020-05-31" }
+host: AirQo (Makerere University) and Zindi
+domain: health-signals
+dataTypes: [time-series, tabular]
+taskTypes: [forecasting]
+field: Urban environmental health and air-quality forecasting
+modality: [Low-cost urban PM2.5 sensor time series and hourly meteorological logs]
+tasks: [25-hour-ahead particulate matter forecasting]
+techniques:
+  - tabular-learning
+  - gradient-boosting
+  - ensembling
+  - grouped-cv
+metric:
+  name: Root Mean Squared Error (RMSE)
+  summary: "RMSE in μg/m³ between predicted and measured hourly PM2.5 concentrations across the next 25 hours at five monitoring stations in Kampala, Uganda."
+constraints: { runtime: "Predictions submitted as a file on Zindi", hardware: "Participants' own hardware", internet: true }
+summary: "Hosted on Zindi by Makerere University's AirQo initiative, the challenge asked participants to forecast hourly fine particulate matter (PM2.5 in μg/m³) over a 25-hour horizon across five monitoring locations in Kampala, Uganda, using historical low-cost sensor streams and weather measurements. First-place winners (Nelly43 / iam-kevin / ML0D) reached a private RMSE of approximately 31.98 μg/m³ using lag and diurnal-cycle feature engineering over gradient-boosted tree ensembles calibrated to site-specific urban pollution regimes."
+winningIdea: "Urban PM2.5 in Kampala follows sharp diurnal peaks driven by morning and evening traffic, biomass cooking, nocturnal boundary-layer inversions and rain washout, while low-cost IoT monitors experience frequent gaps. Summarising hourly historical lags, meteorological dispersion cues and site-level baselines inside LightGBM, CatBoost and XGBoost ensembles predicts 25-hour trajectories reliably on CPU hardware."
+solutions:
+  - rank: 1
+    team: Nelly43 / iam-kevin / ML0D
+    members:
+      - { name: "Nelly43" }
+      - { name: "iam-kevin" }
+      - { name: "ML0D" }
+    writeup: https://zindi.world/competitions/airqo-ugandan-air-quality-forecast-challenge
+    code:
+      - { label: "Zindi competition & community discussions", url: "https://zindi.world/competitions/airqo-ugandan-air-quality-forecast-challenge" }
+deployability:
+  score: 5
+  verdict: "Lightweight gradient-boosted trees over hourly sensor and weather summaries run in milliseconds on low-power CPU servers—matching AirQo's real-world IoT architecture across East African cities. Ongoing deployment requires periodic sensor recalibration against reference-grade monitors."
+  inference: "CPU-only tabular inference over 5–100 urban monitoring nodes completes in well under a second per hourly cycle."
+  models: "Ensembles of gradient-boosted decision trees (LightGBM, CatBoost, XGBoost) over engineered temporal, meteorological and site-level features."
+  training: "Trains in minutes on any standard laptop CPU."
+  externalData: "None; uses only the provided AirQo sensor streams and hourly weather logs."
+  licences:
+    code: "Standard open-source GBDT libraries (LightGBM, CatBoost, XGBoost)."
+    data: "AirQo Makerere University open African air-quality data (see Zindi / AirQo terms)."
+    weights: "Retrain directly on live AirQo network streams."
+  risks:
+    - "Low-cost optical particulate sensors drift over time and overestimate PM2.5 under high relative humidity (>80%) due to hygroscopic particle growth; humidity calibration is essential."
+    - "RMSE of ~31.98 μg/m³ reflects intense short-duration urban spikes (fires, idling vehicles, construction dust) that are inherently unpredictable 25 hours ahead."
+    - "Models fitted to five Kampala stations require local baseline calibration when expanding to new cities or informal settlements."
+related:
+  - cgiar-crop-yield-prediction
+  - child-mind-institute-detect-sleep-states
+  - m5-forecasting-accuracy
+papers:
+  - { label: "Okure D., Ssematimba J., Sserunjogi R., Gracia N.L., Soppelsa M.E., Bainomugisha E. (2022). Characterization of ambient air quality in selected urban areas in Uganda using low-cost sensing and measurement technologies. Environmental Science & Technology 56(6), 3324–3339.", url: "https://doi.org/10.1021/acs.est.1c01443" }
+dataLinks:
+  - { label: "Competition page (Zindi)", url: "https://zindi.world/competitions/airqo-ugandan-air-quality-forecast-challenge" }
+  - { label: "AirQo Makerere University", url: "https://www.airqo.net/" }
+priority: 18
+updated: "2026-12-10"
+---
+
+## Health and environmental background
+
+Fine particulate matter with diameter under 2.5 micrometres (**PM2.5**) penetrates deep into the lungs and bloodstream, driving cardiovascular disease, stroke, asthma and acute respiratory infections. Across rapidly growing sub-Saharan African cities, reference-grade air-quality stations costing hundreds of thousands of dollars are scarce, leaving millions of residents without daily pollution warnings.
+
+**AirQo**—founded at **Makerere University** in Kampala, Uganda—designed solar-powered, low-cost IoT air-quality monitors deployed across urban neighbourhoods, roadsides and residential zones (Okure et al., 2022). Partnering with **Zindi**, AirQo asked competitors to forecast hourly PM2.5 concentrations across a **25-hour horizon** at five Kampala monitoring locations so residents, schools and clinics can receive advance air-quality alerts.
+
+## Data
+
+Each training and test example provides a multi-day history (121 consecutive hourly timestamps) of meteorological variables—temperature, relative humidity, wind speed, wind direction and precipitation—collected near five Kampala monitoring sites, alongside historical hourly PM2.5 measurements containing realistic IoT gaps and occasional sensor spikes. Participants predicted hourly PM2.5 ($\mu\mathrm{g/m^3}$) across the upcoming **25 hours** for unseen time windows.
+
+<Deep title="Physical and urban drivers of Kampala PM2.5" kind="domain">
+
+Three coupled mechanisms dominate hourly PM2.5 trajectories in Kampala:
+
+1. **Diurnal emissions:** heavy commuter traffic (unpaved road dust and vehicle exhaust) and residential biomass/charcoal cooking create pronounced morning and evening peaks.
+2. **Nocturnal boundary-layer inversion:** after sunset, radiative cooling traps a shallow stagnant air layer near the ground, concentrating overnight emissions until morning solar heating mixes the atmosphere vertically.
+3. **Meteorological dispersion and washout:** wind speed disperses accumulated particulates horizontally, while tropical rainfall scavenges aerosols rapidly—creating sharp drops immediately after storms.
+</Deep>
+
+## Evaluation metric
+
+Predictions were scored by **Root Mean Squared Error (RMSE)** in $\mu\mathrm{g/m^3}$ across all forecasted hours and test instances:
+
+$$
+\mathrm{RMSE} = \sqrt{\frac{1}{N}\sum_{i=1}^{N}\big(y_i - \hat y_i\big)^2} .
+$$
+
+Because extreme pollution spikes ($>150\,\mu\mathrm{g/m^3}$) are squared in RMSE, predicting calibrated conditional means and avoiding overreacting to noisy single-hour sensor glitches are central to strong scores.
+
+<Deep title="Why cyclic wind and diurnal encodings improve tree splits" kind="math">
+
+Raw compass wind direction $\theta \in [0^\circ, 360^\circ)$ has an artificial discontinuity between $359^\circ$ and $0^\circ$: a single decision-tree split cannot group northerly winds ($\theta \in [350^\circ, 360^\circ) \cup [0^\circ, 10^\circ]$) cleanly without multiple cuts. Projecting wind speed $v$ and direction $\theta$ into orthogonal Cartesian velocity components
+
+$$
+u = v\cos\theta,
+\qquad
+w = v\sin\theta,
+$$
+
+and encoding hour-of-day $h \in \{0, \dots, 23\}$ via $\big(\sin(2\pi h/24),\ \cos(2\pi h/24)\big)$ restores circular continuity, allowing shallow GBDT trees to isolate advection from specific industrial or roadside corridors cleanly.
+</Deep>
+
+## Winning solution
+
+The first-place team (**Nelly43 / iam-kevin / ML0D**) reached a private RMSE of approximately **31.98 $\mu\mathrm{g/m^3}$** on Zindi. Across top solutions, well-engineered tabular time-series features fed into diverse **gradient-boosted decision tree ensembles** (LightGBM, CatBoost and XGBoost) dominated over heavier sequence neural networks given the modest number of monitoring locations and irregular missing-value patterns.
+
+<Pipeline steps={[
+  {tag: "Clean", title: "Gap-aware hourly alignment", detail: "preserves native NaN handling while flagging missing sensor streaks"},
+  {tag: "Weather", title: "Wind vectors & rain washout", detail: "projects wind speed/direction to (u, w), cumulative recent rainfall & humidity"},
+  {tag: "Temporal", title: "Diurnal & rolling PM2.5 stats", detail: "hour-of-day cycles, multi-window means/quantiles/slopes across 121-h history"},
+  {tag: "Model", title: "Site-aware GBDT ensemble", detail: "LightGBM, CatBoost & XGBoost across grouped time folds → 31.98 RMSE"}
+]} caption="Feature-engineered gradient boosting pipeline for 25-hour Kampala PM2.5 forecasting on Zindi." />
+
+<Diagram
+  id="airqo-kampala-pm25"
+  caption="Zindi AirQo Ugandan Air Quality Forecast pipeline: 5 Kampala monitoring nodes and hourly weather streams undergo missing-hour alignment, diurnal and meteorological dispersion engineering, and site-aware GBDT ensembling (LightGBM, CatBoost, XGBoost) to forecast 25-hour PM2.5 at 31.98 private RMSE."
+/>
+
+<Foundation id="gradient-boosting" />
+
+### Handling IoT gaps, humidity bias and temporal leakage
+
+Three practical lessons distinguish deployable air-quality models from overfitted ones:
+
+- **Native missingness over aggressive interpolation:** filling multi-hour sensor outages linearly introduces artificial ramps; letting LightGBM and CatBoost branch natively on missing values alongside explicit missingness counts preserves true uncertainty.
+- **Relative humidity interaction features:** low-cost optical sensors scatter more light when aerosols absorb moisture at high humidity; explicit humidity-by-temperature (dew-point) and humidity-by-PM2.5 features let trees correct hygroscopic sensor drift implicitly.
+- **Temporal block validation:** random K-fold splits over overlapping 121-hour windows leak adjacent hours across train and validation; grouping folds strictly by contiguous date blocks prevents inflated local CV scores.
+
+<Deep title="Meteorological dispersion and diurnal feature extraction" kind="code">
+
+A Nolad illustration of building wind-vector, rain-washout and rolling summary features from a 121-hour meteorological history window.
+
+```python
+import numpy as np
+
+def weather_window_features(wind_spd, wind_deg, precip, humidity):
+    """1D hourly arrays over the past 121 hours (last index = most recent hour)."""
+    rad = np.deg2rad(wind_deg)
+    u = wind_spd * np.cos(rad)
+    w = wind_spd * np.sin(rad)
+    return {
+        "u_last6_mean": float(np.nanmean(u[-6:])),
+        "w_last6_mean": float(np.nanmean(w[-6:])),
+        "rain_last6_sum": float(np.nansum(precip[-6:])),
+        "rain_last24_sum": float(np.nansum(precip[-24:])),
+        "rh_last": float(humidity[-1]) if not np.isnan(humidity[-1]) else np.nan,
+        "rh_24h_max": float(np.nanmax(humidity[-24:])),
+        "missing_frac": float(np.mean(np.isnan(humidity))),
+    }
+```
+</Deep>
+
+## Comparison with other competitions
+
+- **CGIAR Crop Yield Prediction (Zindi)** shares both the East African environmental focus and the conclusion that domain-grounded tabular engineering plus GBDTs excels on noisy field-sensor datasets.
+- **M5 Forecasting Accuracy** likewise pairs multi-horizon lag engineering with LightGBM on CPU-only infrastructure.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | Runs entirely on a standard CPU laptop in minutes. |
+| Municipal air-quality platform | Scores hundreds of low-cost IoT monitors hourly on a single minimal cloud CPU instance, feeding public SMS/app health advisories. |
+| Network expansion | Pair with periodic co-location calibration against reference-grade beta-attenuation monitors (BAMs) to control sensor drift. |
+
+<Callout kind="deploy" title="Reduced configuration">
+A single LightGBM regressor over diurnal encodings, wind-vector components, recent rainfall sums, relative humidity and rolling PM2.5 lags runs in milliseconds on CPU. Validate strictly on contiguous future weeks rather than random row splits before issuing public health alerts.
+</Callout>

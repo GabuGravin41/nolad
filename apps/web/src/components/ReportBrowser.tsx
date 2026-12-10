@@ -7,6 +7,7 @@ import { ScoreDots } from "./ScoreDots";
 export interface BrowserReport {
   slug: string;
   title: string;
+  platform: string;
   year: number;
   domain: string;
   dataTypes: string[];
@@ -27,6 +28,7 @@ type Names = Record<string, string>;
 
 interface Filters {
   q: string;
+  platform: string;
   domain: string;
   data: string;
   task: string;
@@ -35,7 +37,16 @@ interface Filters {
   sort: Sort;
 }
 
-const initial: Filters = { q: "", domain: "all", data: "all", task: "all", technique: "all", minDeploy: 1, sort: "priority" };
+const initial: Filters = {
+  q: "",
+  platform: "all",
+  domain: "all",
+  data: "all",
+  task: "all",
+  technique: "all",
+  minDeploy: 1,
+  sort: "priority",
+};
 
 const searchListeners = new Set<() => void>();
 
@@ -65,6 +76,7 @@ function parseFilters(search: string): Filters {
   const deploy = Number(p.get("deploy"));
   return {
     q: p.get("q") ?? initial.q,
+    platform: p.get("platform") ?? initial.platform,
     domain: p.get("domain") ?? initial.domain,
     data: p.get("data") ?? initial.data,
     task: p.get("task") ?? initial.task,
@@ -77,6 +89,7 @@ function parseFilters(search: string): Filters {
 function writeFilters(next: Filters) {
   const p = new URLSearchParams();
   if (next.q) p.set("q", next.q);
+  if (next.platform !== "all") p.set("platform", next.platform);
   if (next.domain !== "all") p.set("domain", next.domain);
   if (next.data !== "all") p.set("data", next.data);
   if (next.task !== "all") p.set("task", next.task);
@@ -116,6 +129,7 @@ export function ReportBrowser({
   const setF = (next: Filters) => writeFilters(next);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => writeFilters({ ...f, [k]: v });
 
+  const platformOpts = useMemo(() => optionsFor(reports, (r) => [r.platform], {}), [reports]);
   const domainOpts = useMemo(() => optionsFor(reports, (r) => [r.domain], domainNames), [reports, domainNames]);
   const dataOpts = useMemo(() => optionsFor(reports, (r) => r.dataTypes, dataTypeNames), [reports, dataTypeNames]);
   const taskOpts = useMemo(() => optionsFor(reports, (r) => r.taskTypes, taskTypeNames), [reports, taskTypeNames]);
@@ -124,6 +138,7 @@ export function ReportBrowser({
   const shown = useMemo(() => {
     const terms = f.q.toLowerCase().split(/\s+/).filter(Boolean);
     const list = reports.filter((r) => {
+      if (f.platform !== "all" && r.platform !== f.platform) return false;
       if (f.domain !== "all" && r.domain !== f.domain) return false;
       if (f.data !== "all" && !r.dataTypes.includes(f.data)) return false;
       if (f.task !== "all" && !r.taskTypes.includes(f.task)) return false;
@@ -132,6 +147,7 @@ export function ReportBrowser({
       if (!terms.length) return true;
       const hay = [
         r.title,
+        r.platform,
         r.field,
         r.summary,
         r.winningIdea,
@@ -157,7 +173,13 @@ export function ReportBrowser({
   }, [reports, f, domainNames, dataTypeNames, taskTypeNames, techniqueNames]);
 
   const active =
-    f.q !== "" || f.domain !== "all" || f.data !== "all" || f.task !== "all" || f.technique !== "all" || f.minDeploy > 1;
+    f.q !== "" ||
+    f.platform !== "all" ||
+    f.domain !== "all" ||
+    f.data !== "all" ||
+    f.task !== "all" ||
+    f.technique !== "all" ||
+    f.minDeploy > 1;
 
   const selectCls =
     "w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-fg focus:border-accent focus:outline-none";
@@ -205,7 +227,8 @@ export function ReportBrowser({
             </select>
           </label>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          {facet("Platform", f.platform, (v) => set("platform", v), platformOpts)}
           {facet("Domain", f.domain, (v) => set("domain", v), domainOpts)}
           {facet("Data", f.data, (v) => set("data", v), dataOpts)}
           {facet("Task", f.task, (v) => set("task", v), taskOpts)}
@@ -243,7 +266,7 @@ export function ReportBrowser({
             >
               <div className="min-w-0">
                 <p className="eyebrow">
-                  #{r.priority} · {domainNames[r.domain] ?? r.domain} · {r.year} · {r.field}
+                  #{r.priority} · {r.platform} · {domainNames[r.domain] ?? r.domain} · {r.year} · {r.field}
                 </p>
                 <h2 className="mt-1 text-lg font-semibold tracking-tight group-hover:text-accent">{r.title}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">{r.winningIdea}</p>

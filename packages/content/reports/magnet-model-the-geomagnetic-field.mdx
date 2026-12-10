@@ -1,0 +1,164 @@
+---
+slug: magnet-model-the-geomagnetic-field
+title: "MagNet Model the Geomagnetic Field (2021)"
+shortTitle: MagNet Geomagnetic Forecasting
+kaggleSlug: magnet-model-the-geomagnetic-field
+kaggleUrl: https://www.drivendata.org/competitions/73/noaa-magnetic-forecasting/
+platform: DrivenData
+year: 2021
+dates: { start: "2020-12-15", end: "2021-02-12" }
+host: DrivenData with NOAA (NESDIS/NCEI) and NASA
+domain: physical-sciences
+dataTypes: [time-series]
+taskTypes: [forecasting]
+field: Space weather and geomagnetic storm forecasting
+modality: [L1 solar-wind plasma and interplanetary magnetic field telemetry, sunspot numbers]
+tasks: [real-time and 1-hour-ahead geomagnetic Dst forecasting]
+techniques:
+  - sequence-models
+  - tabular-learning
+  - ensembling
+metric:
+  name: Root Mean Squared Error (RMSE)
+  summary: "RMSE in nanotesla (nT) over both the nowcast Dst(t) and 1-hour-ahead forecast Dst(t+1) across unseen geomagnetic storm periods."
+constraints: { runtime: "Code submission evaluated sequentially on hidden storm periods without future leakage", hardware: "DrivenData cloud evaluation container", internet: false }
+summary: "Hosted on DrivenData by NOAA and NASA, MagNet asked participants to forecast Earth's Disturbance Storm-Time (Dst) geomagnetic index at the current hour and one hour ahead from real-time solar-wind measurements aboard the DSCOVR and ACE satellites at the L1 Lagrange point. First-place winner Ammar Ali (ITMO University) trained a compact Bidirectional LSTM connected to a Bidirectional GRU and three dense layers over hourly aggregated telemetry, scoring 11.131 nT RMSE on the private test set and 5.9 nT on unseen post-competition NOAA operational data—outperforming NOAA's experimental NCEI benchmark (6.5 nT)."
+winningIdea: "Solar-wind magnetic field components (especially southward B_z) and plasma speed drive ring-current buildup over hours with variable transit lag from L1 to Earth. Aggregating telemetry hourly with simple frequency imputation, dropping satellite-position coordinates and feeding the sequence into a stacked BiLSTM–BiGRU network captures both onset impulses and storm recovery tails without hand-crafted physics equations."
+solutions:
+  - rank: 1
+    team: Ammar Ali
+    members: [{ name: "Ammar Ali", handle: "Ammarali32" }]
+    writeup: https://github.com/drivendataorg/magnet-geomagnetic-field
+    code:
+      - { label: "Official DrivenData MIT winners repository", url: "https://github.com/drivendataorg/magnet-geomagnetic-field" }
+deployability:
+  score: 5
+  verdict: "The MIT-licensed winning BiLSTM–BiGRU model was independently verified by NOAA on post-competition operational data (5.9 nT RMSE versus 6.5 nT for NCEI's experimental benchmark), runs in milliseconds per hourly update on a CPU, and requires only standard DSCOVR/ACE real-time feeds."
+  inference: "Single recurrent forward pass over a short hourly solar-wind window; milliseconds on CPU."
+  models: "Bidirectional LSTM connected to Bidirectional GRU followed by a flatten layer and three dense layers."
+  training: "Trains in minutes to hours on a single GPU or multi-core CPU over multi-year historical solar-wind records."
+  externalData: "None; only the provided DSCOVR/ACE solar-wind telemetry and sunspot numbers."
+  licences:
+    code: "MIT licence (drivendataorg/magnet-geomagnetic-field)."
+    data: "NOAA / NASA / Kyoto WDC geomagnetic archives (public domain / open scientific data)."
+    weights: "Reproducible directly from the official DrivenData repository."
+  risks:
+    - "Extreme once-per-century geomagnetic superstorms (Carrington-class events, Dst below −500 nT) are absent from modern satellite records, so neural extrapolation beyond historical extremes must be bounded by physical models."
+    - "L1 satellite telemetry suffers occasional instrument dropouts during intense solar proton events—precisely when storm warnings are most needed."
+    - "Simple imputation strategies must be tested against multi-hour contiguous outages in operational feeds."
+related:
+  - neurips-2024-ariel-data-challenge
+  - icecube-neutrinos-in-deep-ice
+  - leap-atmospheric-physics-ai-climsim
+papers:
+  - { label: "Burton R.K., McPherron R.L., Russell C.T. (1975). An empirical relationship between interplanetary conditions and Dst. Journal of Geophysical Research 80(31), 4204–4214.", url: "https://doi.org/10.1029/JA080i031p04204" }
+dataLinks:
+  - { label: "Competition page (DrivenData)", url: "https://www.drivendata.org/competitions/73/noaa-magnetic-forecasting/" }
+  - { label: "Official winners repository (GitHub)", url: "https://github.com/drivendataorg/magnet-geomagnetic-field" }
+priority: 7
+updated: "2026-12-10"
+---
+
+## Scientific background
+
+Coronal mass ejections and high-speed solar-wind streams from the Sun strike Earth's magnetosphere and inject energetic ions into the equatorial ring current. The resulting magnetic perturbation is measured globally by four low-latitude geomagnetic observatories as the **Disturbance Storm-Time (Dst) index**, reported hourly in nanotesla (nT). During quiet conditions Dst sits near $0\text{ nT}$; moderate geomagnetic storms dip below $-50\text{ nT}$, intense storms below $-100\text{ nT}$, and severe storms can disrupt power grids, degrade GPS accuracy, and induce drag on low-Earth-orbit satellites.
+
+Satellites stationed at the **Sun–Earth L1 Lagrange point** (about 1.5 million km sunward, notably **DSCOVR** and **ACE**) measure the incoming solar wind roughly 30 to 60 minutes before it reaches Earth. **NOAA** and **NASA** partnered with **DrivenData** on **MagNet** to build real-time machine-learning models predicting both $\mathrm{Dst}(t)$ and $\mathrm{Dst}(t+1)$ strictly causally from L1 telemetry—without access to real-time ground Dst readings.
+
+<Deep title="Physical coupling between solar wind and Dst (Burton equation)" kind="domain">
+
+In classical space-weather physics (Burton et al., 1975), the rate of change of the pressure-corrected Dst index follows a driven linear relaxation equation:
+
+$$
+\frac{d\,\mathrm{Dst}^*}{dt} = Q(t) - \frac{\mathrm{Dst}^*}{\tau},
+$$
+
+where $\tau \approx 7$–$10\text{ h}$ is the ring-current decay timescale and $Q(t)$ is the injection rate driven primarily by the dawn–dusk interplanetary electric field $E_y = -v_{\mathrm{sw}}\,B_z$ whenever the interplanetary magnetic field points **southward** ($B_z < 0$, enabling magnetic reconnection with Earth's northward dipole field). Because ring-current energy integrates southward $B_z$ over hours and decays exponentially afterwards, accurately predicting Dst requires multi-hour temporal memory.
+</Deep>
+
+## Data
+
+Participants received multi-year historical telemetry from DSCOVR and ACE sampled at 1-minute resolution—including interplanetary magnetic field components ($B_t, B_x, B_y, B_z$ in GSM/GSE coordinates), solar-wind bulk speed, proton density and temperature—together with satellite position coordinates and daily sunspot numbers, paired with ground-truth hourly Dst values across multiple solar cycles.
+
+Evaluation ran in a strict **online/streaming simulation**: models received only past telemetry up to time $t$ and had to output $\widehat{\mathrm{Dst}}(t)$ and $\widehat{\mathrm{Dst}}(t+1)$ with no look-ahead across unseen test intervals.
+
+## Evaluation metric
+
+Predictions for both horizons ($t$ and $t+1$) across all test timestamps $N$ were evaluated jointly by **Root Mean Squared Error (RMSE)** in nanotesla:
+
+$$
+\mathrm{RMSE} = \sqrt{\frac{1}{2N}\sum_{t=1}^{N}\Big[\big(\mathrm{Dst}(t) - \widehat{\mathrm{Dst}}(t)\big)^2 + \big(\mathrm{Dst}(t+1) - \widehat{\mathrm{Dst}}(t+1)\big)^2\Big]} .
+$$
+
+Because geomagnetic storms produce large negative excursions (hundreds of nT), RMSE weights storm main-phase errors far more heavily than quiet-time fluctuations near $0\text{ nT}$.
+
+## Winning solution
+
+**Ammar Ali (`Ammarali32`, ITMO University)** won first place with a private RMSE of **11.131 nT**. Crucially, after the competition closed, **NOAA independently evaluated the winning MIT-licensed code on fresh, unseen post-competition operational data**, where it achieved **5.9 nT RMSE**—outperforming NOAA NCEI's own experimental physics/ML benchmark (**6.5 nT**).
+
+<Pipeline steps={[
+  {tag: "Select", title: "All telemetry except position", detail: "retains IMF, plasma speed/density/temperature and sunspot numbers"},
+  {tag: "Aggregate", title: "1-hour windowing + impute", detail: "hourly feature aggregations with simple frequency-based gap filling"},
+  {tag: "Sequence", title: "BiLSTM → BiGRU stack", detail: "recurrent encoder captures multi-hour storm injection & recovery"},
+  {tag: "Head", title: "Flatten + 3 dense layers", detail: "jointly outputs Dst(t) and Dst(t+1) → 11.131 nT priv / 5.9 nT NOAA"}
+]} caption="Ammar Ali's 1st-place MIT-licensed BiLSTM–BiGRU architecture for DrivenData MagNet." />
+
+<Diagram
+  id="magnet-dst-bilstm"
+  caption="Ammar Ali's 1st-place DrivenData MagNet pipeline: hourly aggregated L1 solar-wind telemetry (dropping satellite-position coordinates) passes through a Bidirectional LSTM connected to a Bidirectional GRU and three dense layers, achieving 11.131 nT private RMSE and 5.9 nT on unseen post-competition NOAA data."
+/>
+
+<Foundation id="recurrent-networks" />
+
+### Feature hygiene and architecture
+
+Rather than hand-engineering complex space-weather coupling functions, Ammar Ali kept **all provided physical telemetry features except satellite position coordinates** (which vary slowly with orbital phase and can cause models to overfit specific historical periods rather than solar-wind physics). One-minute observations were aggregated into **1-hour windows**, with missing values filled via simple frequency-based imputation.
+
+The model architecture pairs two complementary recurrent layers in sequence—a **Bidirectional LSTM** feeding directly into a **Bidirectional GRU**, followed by a flatten layer and **three dense layers** predicting both horizons $\mathrm{Dst}(t)$ and $\mathrm{Dst}(t+1)$ simultaneously. Within each causal historical look-back window $[t - W, t]$, running bidirectionally over the past window lets the network relate early shock arrivals to recent southward $B_z$ turns without ever leaking future measurements past $t$.
+
+<Deep title="Causal sliding-window BiLSTM–BiGRU illustration" kind="code">
+
+A Nolad illustration in PyTorch of a stacked BiLSTM–BiGRU operating causally over an hourly look-back window of length $W$ to predict $[\mathrm{Dst}(t),\, \mathrm{Dst}(t+1)]$.
+
+```python
+import torch
+import torch.nn as nn
+
+class DstBiLstmGru(nn.Module):
+    def __init__(self, n_features: int, window_len: int, hidden: int = 128):
+        super().__init__()
+        self.lstm = nn.LSTM(n_features, hidden, batch_first=True, bidirectional=True)
+        self.gru  = nn.GRU(2 * hidden, hidden, batch_first=True, bidirectional=True)
+        self.head = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(window_len * 2 * hidden, 256),
+            nn.ReLU(),
+            nn.Linear(256, 64),
+            nn.ReLU(),
+            nn.Linear(64, 2),  # [Dst(t), Dst(t+1)]
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:  # x: (B, W, F)
+        h, _ = self.lstm(x)
+        h, _ = self.gru(h)
+        return self.head(h)
+```
+<Source href="https://github.com/drivendataorg/magnet-geomagnetic-field">drivendataorg/magnet-geomagnetic-field (GitHub)</Source>
+</Deep>
+
+## Comparison with other competitions
+
+- **Optiver Trading at the Close** and **M5 Forecasting Accuracy** forecast financial and retail time series; MagNet is a physical-sciences streaming forecast whose winner was prospectively verified by NOAA on live operational data after the deadline.
+- **NeurIPS Ariel Data Challenge** shares space-instrument telemetry, contrasting static transit-cube detrending against MagNet's causal real-time recurrent forecasting.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | Lightweight recurrent training on a single GPU; MIT-licensed code archived in `drivendataorg/magnet-geomagnetic-field`. |
+| Operational space weather | Runs in milliseconds per hour on a single CPU server ingesting NOAA SWPC real-time DSCOVR/ACE feeds. |
+| Critical infrastructure alerts | Run alongside physics-based ring-current models (such as Burton/Temerin–Li) to bound predictions during unprecedented superstorms or telemetry blackouts. |
+
+<Callout kind="deploy" title="Reduced configuration">
+The winning BiLSTM–BiGRU model in `drivendataorg/magnet-geomagnetic-field` is already minimal, MIT-licensed and operationally verified by NOAA at 5.9 nT RMSE. Pair it with explicit telemetry-gap monitoring and physical bounds for extreme solar-proton events.
+</Callout>

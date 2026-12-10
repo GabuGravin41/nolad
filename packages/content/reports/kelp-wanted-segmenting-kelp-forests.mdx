@@ -1,0 +1,173 @@
+---
+slug: kelp-wanted-segmenting-kelp-forests
+title: "Kelp Wanted Segmenting Kelp Forests (2024)"
+shortTitle: Kelp Wanted Segmentation
+kaggleSlug: kelp-wanted-segmenting-kelp-forests
+kaggleUrl: https://www.drivendata.org/competitions/118/kelp-wanted/
+platform: DrivenData
+year: 2024
+dates: { start: "2023-12-01", end: "2024-02-29" }
+host: DrivenData with UMass Boston and Woods Hole Oceanographic Institution
+domain: ecology-environment
+dataTypes: [images]
+taskTypes: [segmentation]
+field: Marine ecology and coastal remote sensing
+modality: [Landsat multispectral satellite chips (350 × 350 px), elevation and cloud bands]
+tasks: [binary canopy semantic segmentation]
+techniques:
+  - semantic-segmentation
+  - remote-sensing-fusion
+  - unet
+  - vision-transformers
+  - cnn-backbones
+  - gradient-boosting
+  - segmentation-losses
+  - threshold-tuning
+  - ensembling
+metric:
+  name: Dice coefficient
+  summary: "Global binary Dice overlap between predicted and citizen-science Floating Forests kelp canopy masks across test Landsat chips around the Falkland Islands."
+constraints: { runtime: "Predictions submitted as GeoTIFF binary masks; prize winners required to release reproducible MIT-licensed code", hardware: "Participants' own hardware", internet: true }
+summary: "Hosted on DrivenData with UMass Boston and the Woods Hole Oceanographic Institution, Kelp Wanted asked participants to segment floating giant-kelp canopies in 350 × 350 pixel Landsat satellite imagery around the Falkland Islands against citizen-science Floating Forests labels. First-place winner Team Epoch IV (TU Delft) combined VGG-based U-Nets, SwinUNetR and ConvNeXt segmentation networks with XGBoost spectral feature generation via weighted raw-logit averaging and validation-tuned thresholding, reaching 0.7332 private Dice (0.7237 public) with MIT-licensed open-source code."
+winningIdea: "Floating kelp canopies cover narrow coastal strips where water glare, clouds and land boundaries confuse single backbones. Ensembling structurally diverse architectures—VGG-UNet, ConvNeXt and hierarchical SwinUNetR—together with XGBoost pixel features, blending raw pre-sigmoid logits with validation-optimised weights and tuning the binary Dice cutoff raises boundary accuracy consistently."
+solutions:
+  - rank: 1
+    team: Team Epoch IV
+    members:
+      - { name: "Cahit Tolga Kopar", handle: "tolgakopar" }
+      - { name: "Emiel Witting", handle: "EWitting" }
+      - { name: "Hugo de Heer", handle: "hjdeheer" }
+      - { name: "Jasper van Selm", handle: "jaspervanselm" }
+      - { name: "Jeffrey Lim", handle: "JeffLim" }
+    writeup: https://github.com/TeamEpochGithub/iv-q2-detect-kelp
+    code:
+      - { label: "Official DrivenData MIT winners repository", url: "https://github.com/drivendataorg/kelp-wanted" }
+      - { label: "Team Epoch IV repository", url: "https://github.com/TeamEpochGithub/iv-q2-detect-kelp" }
+deployability:
+  score: 5
+  verdict: "Both DrivenData and Team Epoch IV released clean MIT-licensed training and inference code over public 30 m Landsat imagery. A single ConvNeXt or VGG-UNet model maps thousands of square kilometres of coastline in minutes on one GPU, replacing slow manual citizen-science tracing."
+  inference: "Standard 2D segmentation forward passes over 350 × 350 Landsat tiles; hundreds of tiles per minute on a single GPU."
+  models: "Weighted raw-logit ensemble of VGG-UNet, SwinUNetR and ConvNeXt segmentation architectures with XGBoost pixel feature generation."
+  training: "Trains on standard university/workstation GPUs; Team Epoch IV is a student team from TU Delft."
+  externalData: "None; uses only the provided Landsat spectral bands, cloud mask and elevation data."
+  licences:
+    code: "MIT licence (drivendataorg/kelp-wanted and TeamEpochGithub/iv-q2-detect-kelp)."
+    data: "Floating Forests / Landsat public ecological dataset (open scientific use)."
+    weights: "Reproducible from the open-source repositories."
+  risks:
+    - "Ground-truth labels come from citizen-science consensus tracing on 30 m Landsat pixels, which carries boundary fuzziness and missed sparse canopies."
+    - "Models trained on Falkland Islands kelp beds must be validated before deployment along California, Tasmania or South Africa where coastline geology and turbidity differ."
+    - "Tidal height and sea-surface swell submerge floating kelp fronds intermittently, causing single-date imagery to underestimate true kelp extent."
+related:
+  - the-biomassters
+  - stac-overflow-floodwater-mapping
+  - tensorflow-great-barrier-reef
+papers:
+  - { label: "Cavanaugh K.C. et al. (2021). Automated mapping of giant kelp forests using Landsat imagery. Remote Sensing of Environment.", url: "https://doi.org/10.1016/j.rse.2021.112302" }
+dataLinks:
+  - { label: "Competition page (DrivenData)", url: "https://www.drivendata.org/competitions/118/kelp-wanted/" }
+  - { label: "Official winners repository (GitHub)", url: "https://github.com/drivendataorg/kelp-wanted" }
+priority: 11
+updated: "2026-12-10"
+---
+
+## Ecological background
+
+Giant kelp forests (*Macrocystis pyrifera*) form some of the most productive marine ecosystems on Earth, sheltering coastal fisheries, buffering wave erosion and sequestering marine carbon. Because floating kelp fronds sit at the ocean surface, their chlorophyll reflects near-infrared (NIR) light strongly against dark absorbing seawater—making them visible from orbit in **Landsat** satellite imagery spanning four decades.
+
+The **Floating Forests** project (led by UMass Boston and the Woods Hole Oceanographic Institution) mobilised thousands of citizen scientists to trace kelp beds manually on Landsat tiles, creating a multi-decade ecological record. Manual tracing cannot keep pace with global coastlines. **Kelp Wanted** on **DrivenData** asked participants to automate binary semantic segmentation of floating kelp canopies around the **Falkland Islands**.
+
+## Data
+
+Each sample is a **$350 \times 350$ pixel** multispectral chip (30 m spatial resolution, roughly $10.5 \times 10.5\text{ km}$) containing seven input channels:
+
+- **Five Landsat optical/infrared bands:** Short-Wave Infrared (SWIR1), Near-Infrared (NIR), Red, Green and Blue;
+- **Cloud/quality mask** identifying cloud-obscured pixels;
+- **Digital Elevation Model (DEM)** distinguishing coastal land from open ocean.
+
+Ground-truth binary masks mark pixels containing floating kelp canopy, derived from Floating Forests consensus annotations. Kelp occupies a small fraction of pixels concentrated tightly along rocky shorelines, surrounded by open water, land vegetation (which also reflects NIR strongly) and clouds.
+
+## Evaluation metric
+
+Predictions were scored by the **global binary Dice coefficient** over all test pixels:
+
+$$
+\mathrm{Dice} = \frac{2\,\mathrm{TP}}{2\,\mathrm{TP} + \mathrm{FP} + \mathrm{FN}} .
+$$
+
+<Foundation id="dice-and-overlap" />
+
+<Deep title="Why blending raw logits differs from blending sigmoid probabilities" kind="math">
+
+Let $z_1, \dots, z_M$ be the pre-sigmoid logits of $M$ models at a pixel, with ensemble weights $w_1, \dots, w_M \ge 0$ summing to 1, and let $p_m = \sigma(z_m) = (1 + e^{-z_m})^{-1}$.
+
+- **Probability averaging** computes $\bar p = \sum_m w_m p_m$, an arithmetic mean in probability space.
+- **Logit averaging** computes $p_{\mathrm{logit}} = \sigma\!\big(\sum_m w_m z_m\big)$, which corresponds to taking the **weighted geometric mean of the odds** $p_m / (1 - p_m)$:
+
+$$
+\frac{p_{\mathrm{logit}}}{1 - p_{\mathrm{logit}}} = \prod_{m=1}^{M} \left(\frac{p_m}{1 - p_m}\right)^{w_m} .
+$$
+
+Suppose two models score an ambiguous shoreline pixel at $p_1 = 0.01$ (confident background, $z_1 \approx -4.60$) and $p_2 = 0.55$ (weak positive, $z_2 \approx +0.20$). Plain probability averaging yields $\bar p = 0.28$, whereas equal-weight logit averaging yields $\sigma(-2.20) \approx 0.10$, allowing a high-confidence rejection from one architecture (for example, SwinUNetR recognising land vegetation) to suppress a weak false positive from another.
+</Deep>
+
+## Winning solution
+
+**Team Epoch IV**—a five-student team from **TU Delft** (Cahit Tolga Kopar, Emiel Witting, Hugo de Heer, Jasper van Selm and Jeffrey Lim)—won first place with a **private Dice score of 0.7332** (up from 0.7237 public), releasing their full MIT-licensed solution in both `drivendataorg/kelp-wanted` and `TeamEpochGithub/iv-q2-detect-kelp`.
+
+<Pipeline steps={[
+  {tag: "Input", title: "7-band Landsat + DEM chips", detail: "SWIR, NIR, RGB, cloud mask & elevation (350 × 350 px)"},
+  {tag: "Feats", title: "XGBoost pixel feature layer", detail: "captures sharp non-linear spectral band ratios alongside raw bands"},
+  {tag: "Models", title: "Diverse segmentation suite", detail: "VGG-based U-Net, ConvNeXt and hierarchical SwinUNetR"},
+  {tag: "Fuse", title: "Weighted raw-logit ensemble", detail: "custom OOF-selected weights over raw logits + tuned Dice cutoff → 0.7332"}
+]} caption="Team Epoch IV's 1st-place MIT-licensed pipeline for DrivenData Kelp Wanted." />
+
+<Diagram
+  id="kelp-wanted-ensemble"
+  caption="Team Epoch IV's 1st-place DrivenData Kelp Wanted architecture: 350 × 350 Landsat chips around the Falkland Islands feed VGG-UNet, ConvNeXt and SwinUNetR segmentation backbones alongside XGBoost spectral feature generation, fused by weighted raw-logit averaging and validation-tuned Dice thresholding (0.7332 private Dice)."
+/>
+
+<Foundation id="unet" />
+
+### Cross-family architecture diversity and spectral features
+
+Kelp segmentation combines two distinct cues: **pointwise spectral ratios** (floating kelp reflects NIR relative to water while sitting at elevation $\approx 0\text{ m}$) and **spatial coastline context** (distinguishing nearshore kelp fronds from inland vegetation, waves or cloud shadows).
+
+Team Epoch IV paired three distinct neural architecture families—classic **VGG-based U-Nets**, modern **ConvNeXt** encoders and **SwinUNetR** (hierarchical shifted-window vision transformers)—with **XGBoost feature generation** capturing crisp tabular spectral thresholds. Combining raw logits with validation-optimised ensemble weights and a **tuned post-ensemble binary threshold** maximised global Dice directly without overfitting the public leaderboard (private 0.7332 improved over public 0.7237).
+
+<Deep title="Validation-tuned weighted logit blending" kind="code">
+
+A Nolad illustration of selecting ensemble weights and binary Dice threshold on out-of-fold logits.
+
+```python
+import numpy as np
+from scipy.optimize import minimize
+
+def dice_score(y_true: np.ndarray, y_pred: np.ndarray, eps: float = 1e-7) -> float:
+    inter = np.sum((y_true == 1) & (y_pred == 1))
+    return float((2.0 * inter + eps) / (y_true.sum() + y_pred.sum() + eps))
+
+def blend_logits(oof_logits: np.ndarray, weights: np.ndarray, threshold: float) -> np.ndarray:
+    """oof_logits: shape (M, N_pixels); weights: shape (M,)."""
+    z = np.tensordot(weights, oof_logits, axes=(0, 0))
+    probs = 1.0 / (1.0 + np.exp(-z))
+    return (probs >= threshold).astype(np.uint8)
+```
+</Deep>
+
+## Comparison with other competitions
+
+- **STAC Overflow (DrivenData)** likewise combines U-Net segmentation with gradient-boosted trees (CatBoost) on satellite imagery plus DEM, demonstrating how tree-based spectral/radar thresholds complement spatial convolutions in Earth observation.
+- **Google Research Identify Contrails** also evaluated global binary Dice on thin linear structures in satellite imagery, where threshold tuning on out-of-fold probabilities mattered directly for global Dice.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | University GPU cluster / consumer GPUs; full MIT-licensed code archived on GitHub. |
+| Marine ecology monitoring | One ConvNeXt or VGG-UNet model runs over public Landsat archives on a single GPU to track multi-decade kelp canopy area along coastlines. |
+| Cross-region expansion | Fine-tune on regional Floating Forests annotations before deploying to California, Patagonia or Australia. |
+
+<Callout kind="deploy" title="Reduced configuration">
+Clone `drivendataorg/kelp-wanted` (MIT licence) and deploy a single ConvNeXt or VGG-UNet model with a validation-tuned threshold over public Landsat Collection 2 scenes. Mask out high-tide or heavy-swell acquisitions when estimating multi-year kelp trends.
+</Callout>

@@ -1,0 +1,200 @@
+---
+slug: miccai-brats-2020
+title: "MICCAI BraTS Brain Tumor Segmentation (2020)"
+shortTitle: MICCAI BraTS 2020
+kaggleSlug: miccai-brats-2020
+kaggleUrl: https://www.med.upenn.edu/cbica/brats2020/
+platform: MICCAI
+year: 2020
+dates: { start: "2020-05-18", end: "2020-10-04" }
+host: MICCAI and CBICA (Perelman School of Medicine, University of Pennsylvania)
+domain: medical-imaging
+dataTypes: [volumes]
+taskTypes: [segmentation]
+field: Neuro-oncology and 3D brain MRI segmentation
+modality: [Multi-parametric 3D brain MRI (T1, T1c, T2, FLAIR)]
+tasks: [3D nested tumour subregion semantic segmentation]
+techniques:
+  - semantic-segmentation
+  - 3d-volumes
+  - nnu-net
+  - unet
+  - segmentation-losses
+  - domain-augmentation
+  - threshold-tuning
+  - ensembling
+metric:
+  name: Dice coefficient and 95th-percentile Hausdorff distance (HD95)
+  summary: "Evaluated separately on three nested clinical tumour regions—Whole Tumor (WT), Tumor Core (TC) and Enhancing Tumor (ET)—across held-out multi-institutional glioma MRI scans."
+constraints: { runtime: "48-hour evaluation window on hidden test scans after short-paper submission", hardware: "Participants' own hardware", internet: false }
+summary: "Organised by MICCAI and CBICA at the University of Pennsylvania, BraTS 2020 benchmarked 3D segmentation of gliomas across four co-registered MRI modalities (T1, T1c, T2 and FLAIR) on three nested clinical regions: Whole Tumor, Tumor Core and Enhancing Tumor. Fabian Isensee and colleagues (DKFZ) won first place using their self-configuring 3D nnU-Net with three targeted adaptations—direct region-based training matching the nested evaluation hierarchy, aggressive spatial and intensity augmentation, and small-component post-processing for Enhancing Tumor—scoring 88.95% WT, 85.06% TC and 82.03% ET Dice on the test set."
+winningIdea: "Rather than inventing a bespoke transformer or multi-stage architecture, a properly configured 3D U-Net (nnU-Net) trained directly on the three nested evaluation regions (WT, TC, ET) with batch-level Dice plus binary cross-entropy loss, aggressive multi-modal MRI augmentation and a size threshold that suppresses tiny false-positive Enhancing Tumor predictions outperformed every custom architecture on BraTS 2020."
+solutions:
+  - rank: 1
+    team: DKFZ (MIC-DKFZ)
+    members:
+      - { name: "Fabian Isensee" }
+      - { name: "Paul F. Jäger" }
+      - { name: "Peter M. Full" }
+      - { name: "Philipp Vollmuth" }
+      - { name: "Klaus H. Maier-Hein" }
+    writeup: https://arxiv.org/abs/2011.00848
+    code:
+      - { label: "Official nnU-Net framework (Apache 2.0)", url: "https://github.com/MIC-DKFZ/nnUNet" }
+deployability:
+  score: 5
+  verdict: "nnU-Net is openly maintained under the Apache 2.0 licence (`MIC-DKFZ/nnUNet`), self-configures to new 3D MRI datasets without manual hyperparameter search, and runs a 3D brain MRI volume in seconds on a single hospital workstation GPU. Clinical use still requires automated skull-stripping/co-registration matching BraTS preprocessing."
+  inference: "Sliding-window 3D U-Net pass over a 1 mm³ skull-stripped 4-channel brain volume; seconds per patient on one GPU."
+  models: "Self-configuring 3D full-resolution nnU-Net ensemble with region-based sigmoid outputs (WT, TC, ET) and batch-Dice + BCE loss."
+  training: "Trains cleanly on a single 12–24 GB GPU via the open-source nnU-Net pipeline."
+  externalData: "None; trained purely on the official BraTS 2020 training scans."
+  licences:
+    code: "Apache 2.0 licence (MIC-DKFZ/nnUNet)."
+    data: "BraTS multi-institutional glioma MRI dataset (CC BY-NC-SA / research terms via CBICA)."
+    weights: "Reproducible directly with nnU-Net's official BraTS recipe."
+  risks:
+    - "BraTS scans are pre-processed (co-registered to a 1 mm³ anatomical template and skull-stripped); raw hospital PACS scans require a robust automated preprocessing pipeline first."
+    - "Low-grade gliomas frequently lack an Enhancing Tumor core; aggressive small-component suppression improves BraTS metric averages by avoiding empty-ET penalties but risks removing genuine tiny enhancing nodules clinically."
+    - "Post-operative resection cavities and radiation necrosis differ markedly from pre-operative BraTS training scans."
+related:
+  - rsna-intracranial-aneurysm-detection
+  - uw-madison-gi-tract-image-segmentation
+  - biohub-cell-tracking-during-development
+papers:
+  - { label: "Isensee F., Jäger P.F., Full P.M., Vollmuth P., Maier-Hein K.H. (2021). nnU-Net for Brain Tumor Segmentation. MICCAI BrainLes Workshop (arXiv:2011.00848).", url: "https://arxiv.org/abs/2011.00848" }
+  - { label: "Isensee F. et al. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. Nature Methods 18, 203–211.", url: "https://doi.org/10.1038/s41592-020-01008-z" }
+  - { label: "Menze B.H. et al. (2015). The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS). IEEE Transactions on Medical Imaging.", url: "https://doi.org/10.1109/TMI.2014.2377694" }
+dataLinks:
+  - { label: "BraTS 2020 official challenge page (CBICA / UPenn)", url: "https://www.med.upenn.edu/cbica/brats2020/" }
+  - { label: "nnU-Net repository (GitHub)", url: "https://github.com/MIC-DKFZ/nnUNet" }
+priority: 4
+updated: "2026-12-10"
+---
+
+## Clinical background
+
+Gliomas are the most common primary malignant brain tumours in adults. Neurosurgeons and radiation oncologists rely on multi-parametric 3D brain MRI to delineate three clinically distinct compartments before surgery or radiotherapy: the **enhancing tumour (ET)** representing active blood–brain barrier breakdown, the **necrotic and non-enhancing tumour core (NCR/NET)**, and the surrounding **peritumoural oedema (ED)**. Manual 3D slice-by-slice contouring across four MRI sequences takes an expert neuroradiologist tens of minutes per patient and exhibits substantial inter-rater variability.
+
+The **MICCAI Brain Tumor Segmentation (BraTS)** challenge—organised annually by CBICA at the University of Pennsylvania alongside the MICCAI conference—is one of the longest-running and most influential benchmarks in biomedical image analysis.
+
+## Data
+
+Each BraTS 2020 case provides **four co-registered, skull-stripped 3D MRI volumes** resampled to isotropic $1\times 1\times 1\text{ mm}^3$ resolution:
+
+- **T1** (native structural anatomy);
+- **T1c** (post-contrast T1-weighted, highlighting enhancing tumour vessels);
+- **T2** (sensitive to fluid and oedema);
+- **FLAIR** (T2 with cerebrospinal fluid suppressed, isolating peritumoural oedema clearly).
+
+Ground-truth voxel annotations distinguish three disjoint tissue labels—GD-enhancing tumour (label 4), necrotic/non-enhancing core (label 1) and peritumoural oedema (label 2)—which are combined into three **nested clinical regions** for evaluation:
+
+$$
+\mathrm{ET} = \{4\},
+\qquad
+\mathrm{TC} = \{1, 4\},
+\qquad
+\mathrm{WT} = \{1, 2, 4\} .
+$$
+
+<Foundation id="mri-basics" />
+
+## Evaluation metric
+
+For each test patient and each nested region $r \in \{\mathrm{WT}, \mathrm{TC}, \mathrm{ET}\}$, submissions were evaluated on two complementary metrics:
+
+1. **Dice similarity coefficient** (volumetric overlap, higher is better);
+2. **95th-percentile Hausdorff distance (HD95)** in millimetres (robust boundary accuracy ignoring the top 5% outlier surface points, lower is better).
+
+A crucial quirk of BraTS evaluation concerns **patients with no Enhancing Tumor** (common in lower-grade gliomas): when ground-truth ET is empty, predicting zero ET voxels scores **Dice = 1.0** (and HD95 = 0 mm), whereas predicting even a single false-positive ET voxel drops that patient's ET Dice to **0.0** and assigns the maximum Hausdorff penalty (373.13 mm).
+
+<Foundation id="dice-and-overlap" />
+
+## Winning solution
+
+**Fabian Isensee, Paul F. Jäger, Peter M. Full, Philipp Vollmuth and Klaus H. Maier-Hein** (German Cancer Research Center, DKFZ) won **1st place** on BraTS 2020 with a plain 3D **nnU-Net** plus three disciplined, ablation-verified modifications (Isensee et al., 2021):
+
+| Evaluation Region | Test Dice (%) | Test HD95 (mm) |
+| --- | --- | --- |
+| **Whole Tumor (WT)** | **88.95** | **8.498** |
+| **Tumor Core (TC)** | **85.06** | **17.337** |
+| **Enhancing Tumor (ET)** | **82.03** | **17.805** |
+
+<Pipeline steps={[
+  {tag: "Input", title: "4-channel 3D MRI", detail: "T1, T1c, T2 & FLAIR (1 mm³ isotropic) with z-score normalisation"},
+  {tag: "Augment", title: "Aggressive 3D augmentation", detail: "expanded scaling, rotation, gamma, noise & brightness transforms"},
+  {tag: "Train", title: "Region-based 3D nnU-Net", detail: "3 independent sigmoid targets (WT, TC, ET) with batch-Dice + BCE"},
+  {tag: "Post", title: "Small-component ET filter", detail: "removes tiny ET predictions below volume cutoff to guard empty-ET cliff"}
+]} caption="DKFZ's 1st-place BraTS 2020 nnU-Net pipeline (Isensee et al., 2021)." />
+
+<Diagram
+  id="brats2020-nnunet-regions"
+  caption="Fabian Isensee et al.'s 1st-place MICCAI BraTS 2020 nnU-Net pipeline: four co-registered 3D MRI modalities undergo aggressive augmentation and region-based 3D nnU-Net supervision predicting nested Whole Tumor (88.95% Dice), Tumor Core (85.06% Dice) and Enhancing Tumor (82.03% Dice) directly, followed by small-component ET post-processing."
+/>
+
+<Foundation id="unet" />
+
+### Adaptation 1: Direct region-based training
+
+Standard multi-class segmentation predicts a 4-way **softmax** over mutually exclusive labels (background, NCR/NET, oedema, ET) and merges them after inference to form WT and TC. However, boundaries between NCR/NET and oedema can be ambiguous, and softmax training optimises the disjoint classes rather than the nested evaluation regions.
+
+Isensee et al. replaced the 4-way softmax with **three independent sigmoid channels predicting WT, TC and ET directly**, trained with **batch-Dice plus binary cross-entropy loss**:
+
+$$
+\mathcal{L}_{\mathrm{region}} = \sum_{r \in \{\mathrm{WT},\,\mathrm{TC},\,\mathrm{ET}\}} \Big(\mathcal{L}_{\mathrm{BCE}}^{(r)} + \mathcal{L}_{\mathrm{BatchDice}}^{(r)}\Big) .
+$$
+
+<Deep title="Why batch-Dice stabilises training on small Enhancing Tumor regions" kind="math">
+
+In standard **sample-wise Dice loss**, Dice is computed separately for each 3D patch in a mini-batch and averaged. When a patch contains no Enhancing Tumor voxels (or only a few noisy voxels), the denominator $\sum_i p_i + \sum_i y_i$ becomes tiny, causing noisy, unstable gradients.
+
+**Batch-Dice** treats the entire mini-batch as one combined pseudo-volume before computing Dice:
+
+$$
+\mathcal{L}_{\mathrm{BatchDice}} = 1 - \frac{2\sum_{b=1}^{B}\sum_{i} p_{b,i}\, y_{b,i} + \epsilon}{\sum_{b=1}^{B}\sum_{i} p_{b,i} + \sum_{b=1}^{B}\sum_{i} y_{b,i} + \epsilon} .
+$$
+
+Summing across all $B$ patches in the batch guarantees a well-populated denominator whenever at least one patch contains Enhancing Tumor, acting as a natural variance reducer that Isensee et al. found consistently improved Dice across all three BraTS regions.
+</Deep>
+
+### Adaptation 2: Aggressive augmentation and architecture scale
+
+Expanding nnU-Net's default data augmentation—wider random rotations, scaling, elastic deformations, gamma intensity shifts and per-channel contrast/brightness jitter—reduced overfitting to scanner intensity variations across the multi-institutional MRI cohorts. Ensembling across 5 folds and nnU-Net variants (including larger batch sizes and residual-encoder variants) produced the final 1st-place submission.
+
+### Adaptation 3: Enhancing-tumor size-threshold post-processing
+
+Because even a handful of stray false-positive ET voxels turns a score of **1.0** into **0.0** on low-grade gliomas lacking enhancing tumour, the team evaluated a cross-validated minimum-volume rule: if the total predicted ET volume in a patient falls below a threshold (replacing those voxels with necrotic core), the ET prediction is zeroed out. On cross-validation and the test set, this single rule lifted mean ET Dice substantially—while the authors explicitly noted the clinical caution that a hospital radiologist should still inspect suppressed small foci.
+
+<Deep title="Nested region-to-label decoding" kind="code">
+
+A Nolad illustration of converting nnU-Net's three nested sigmoid region masks `(wt, tc, et)` back into BraTS disjoint integer labels `{0, 1, 2, 4}` with a minimum-volume ET filter.
+
+```python
+import numpy as np
+
+def decode_brats_regions(wt: np.ndarray, tc: np.ndarray, et: np.ndarray, min_et_voxels: int = 200) -> np.ndarray:
+    """wt, tc, et: boolean 3D arrays of shape (D, H, W). Returns integer label map {0, 1, 2, 4}."""
+    seg = np.zeros(wt.shape, dtype=np.uint8)
+    seg[wt] = 2          # peritumoural oedema
+    seg[tc] = 1          # necrotic / non-enhancing tumour core
+    if et.sum() >= min_et_voxels:
+        seg[et] = 4      # enhancing tumour (only kept above volume cutoff)
+    return seg
+```
+</Deep>
+
+## Comparison with other competitions
+
+- **RSNA Intracranial Aneurysm Detection** and **UW-Madison GI Tract Segmentation** (both on Kaggle) also confronted the empty-structure Dice = 0 cliff—solved via two-stage classification gates in UW-Madison and minimum-volume suppression in BraTS 2020.
+- **nnU-Net** itself has become the baseline benchmark across dozens of subsequent MICCAI, Grand Challenge and Kaggle 3D medical competitions, demonstrating that disciplined preprocessing, augmentation, region-aligned losses and self-configuration often outweigh architectural novelty.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | Standard 3D nnU-Net training on single/multi-GPU workstations; Apache 2.0 codebase (`MIC-DKFZ/nnUNet`). |
+| Neuroradiology workstation | One 3D nnU-Net model segments a preprocessed 4-sequence brain MRI in seconds on a single GPU. |
+| Clinical PACS integration | Requires upstream automated co-registration and skull-stripping (for example HD-BET) and prospective validation on post-surgical scans. |
+
+<Callout kind="deploy" title="Reduced configuration">
+Install the Apache 2.0 `MIC-DKFZ/nnUNet` package and train a single 5-fold 3D full-resolution region-based configuration on co-registered T1/T1c/T2/FLAIR scans. Disable or expose the Enhancing Tumor small-component suppression filter in clinical review interfaces so neuroradiologists see every small enhancing focus.
+</Callout>
