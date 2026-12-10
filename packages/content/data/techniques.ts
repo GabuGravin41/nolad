@@ -45,6 +45,7 @@ export const techniques: Technique[] = [
   { id: "mathematical-reasoning", name: "Mathematical reasoning with LLMs", group: "task", description: "Generate a chain of reasoning, optionally executing code, and return a final answer." },
   { id: "retrieval-and-ranking", name: "Two-stage retrieval and re-ranking", group: "task", description: "Generate a compact candidate set from a large catalogue with fast retrievers, then order those candidates with a higher-capacity ranker." },
   { id: "physics-emulation", name: "Physical simulation emulation", group: "task", description: "Train a neural surrogate to approximate expensive physical simulations across spatial grids or atmospheric columns." },
+  { id: "uncertainty-quantification", name: "Uncertainty quantification", group: "task", description: "Predict both a point estimate and calibrated predictive uncertainty (such as mean and standard deviation) scored by a proper scoring rule." },
 
   // Representations
   { id: "ct-windowing", name: "CT windowing", group: "representation", description: "Map Hounsfield units to display intensities with a centre and width chosen for the tissue of interest; several windows become image channels." },
@@ -56,6 +57,8 @@ export const techniques: Technique[] = [
   { id: "molecular-strings", name: "Molecular and biological strings", group: "representation", description: "Treat SMILES, RNA or protein sequences as token sequences." },
   { id: "pair-features", name: "Pairwise feature maps", group: "representation", description: "Precomputed pair matrices (such as RNA base-pair probabilities) injected into attention as a bias." },
   { id: "pretrained-embeddings", name: "Pretrained embeddings", group: "representation", description: "Use a frozen foundation model (protein language model, pathology ViT) as a feature extractor." },
+  { id: "tokeniser-adaptation", name: "Tokeniser adaptation", group: "representation", description: "Replace or splice a domain- or language-specific subword vocabulary into a pretrained sequence model to accelerate decoding and improve accuracy." },
+  { id: "remote-sensing-fusion", name: "Multi-modal remote-sensing fusion", group: "representation", description: "Combine optical multispectral bands, synthetic aperture radar (SAR), vegetation indices and seasonal composites across satellite revisits." },
 
   // Architectures
   { id: "cnn-backbones", name: "CNN backbones", group: "architecture", description: "ResNet, SE-ResNeXt, EfficientNet and ConvNeXt families, usually ImageNet-pretrained." },
@@ -69,6 +72,7 @@ export const techniques: Technique[] = [
   { id: "gradient-boosting", name: "Gradient-boosted trees", group: "architecture", description: "LightGBM, XGBoost, CatBoost and GPU multi-output boosting." },
   { id: "graph-networks", name: "Graph neural networks", group: "architecture", description: "Message passing over a graph such as a sensor point cloud or an ontology." },
   { id: "large-language-models", name: "Large language models", group: "architecture", description: "Decoder-only transformers fine-tuned for reasoning, retrieval or re-ranking." },
+  { id: "reinforcement-learning", name: "Deep reinforcement learning", group: "architecture", description: "Policy-gradient and actor-critic networks trained via self-play or simulation to choose sequential actions." },
 
   // Training
   { id: "pseudo-labelling", name: "Pseudo-labelling", group: "training", description: "Label unlabelled or test data with a trained model, then train on those labels." },
@@ -92,6 +96,7 @@ export const techniques: Technique[] = [
   { id: "coarse-to-fine", name: "Coarse-to-fine inference", group: "inference", description: "A cheap model finds a region; an expensive model runs only there." },
   { id: "model-compression", name: "Quantisation and export", group: "inference", description: "FP16/INT8/FP8, AWQ, TensorRT, OpenVINO, TFLite: making the model fit the hardware budget." },
   { id: "online-learning", name: "Online retraining", group: "inference", description: "Update or retrain models periodically during sequential evaluation as recent ground-truth targets become available." },
+  { id: "test-time-training", name: "Test-time training", group: "inference", description: "Adapt model weights (for example via LoRA) on each test task's demonstration examples before generating the prediction." },
 
   // Validation
   { id: "grouped-cv", name: "Grouped cross-validation", group: "validation", description: "Split by patient, signer, video, experiment or building block so the same subject never appears on both sides." },

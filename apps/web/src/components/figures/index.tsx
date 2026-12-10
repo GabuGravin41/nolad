@@ -31,6 +31,18 @@ import {
   UbcOceanChowder,
   UwMadisonGiFusion,
 } from "./clinical";
+import {
+  AmexStatementStack,
+  ArcArchitectsTtt,
+  ArielExoplanetGll,
+  BengaliWhisperBpe,
+  BiomasstersSarOptical,
+  CgiarMaizeIndices,
+  FeedbackEllMcrmse,
+  KuzushijiCascadeHrnet,
+  LuxAiGridnetImpala,
+  M5DrfamPooling,
+} from "./diverse";
 
 /** Figures drawn for Nolad, referenced from MDX by id. */
 const registry: Record<string, () => ReactNode> = {
@@ -60,6 +72,16 @@ const registry: Record<string, () => ReactNode> = {
   "rsna-pe-resize-gru": RsnaPeResizeGru,
   "siim-isic-multiclass-rank": SiimIsicMulticlassRank,
   "uw-madison-gi-fusion": UwMadisonGiFusion,
+  "m5-drfam-pooling": M5DrfamPooling,
+  "amex-statement-stack": AmexStatementStack,
+  "feedback-ell-mcrmse": FeedbackEllMcrmse,
+  "bengali-whisper-bpe": BengaliWhisperBpe,
+  "arc-architects-ttt": ArcArchitectsTtt,
+  "ariel-exoplanet-gll": ArielExoplanetGll,
+  "lux-ai-gridnet-impala": LuxAiGridnetImpala,
+  "kuzushiji-cascade-hrnet": KuzushijiCascadeHrnet,
+  "biomassters-sar-optical": BiomasstersSarOptical,
+  "cgiar-maize-indices": CgiarMaizeIndices,
 };
 
 export const diagramIds = Object.keys(registry);

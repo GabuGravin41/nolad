@@ -49,6 +49,7 @@ export const reportFrontmatterSchema = z.object({
   shortTitle: z.string(),
   kaggleSlug: z.string(),
   kaggleUrl: z.string().url(),
+  platform: z.string().default("Kaggle"),
   year: z.number().int(),
   dates: z.object({ start: z.string(), end: z.string() }),
   host: z.string(),

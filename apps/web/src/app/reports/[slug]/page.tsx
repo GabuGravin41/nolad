@@ -76,7 +76,7 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
           </dl>
           <div className="mt-6 flex flex-wrap gap-2">
             <a className="chip chip-accent" href={m.kaggleUrl} target="_blank" rel="noopener noreferrer">
-              Competition on Kaggle ↗
+              Competition on {m.platform} ↗
             </a>
             <a className="chip" href={winner.writeup} target="_blank" rel="noopener noreferrer">
               Winning write-up ↗

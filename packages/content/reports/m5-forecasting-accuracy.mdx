@@ -1,0 +1,230 @@
+---
+slug: m5-forecasting-accuracy
+title: "M5 Forecasting Accuracy (2020)"
+shortTitle: M5 Forecasting Accuracy
+kaggleSlug: m5-forecasting-accuracy
+kaggleUrl: https://www.kaggle.com/competitions/m5-forecasting-accuracy
+platform: Kaggle
+year: 2020
+dates: { start: "2020-03-02", end: "2020-06-30" }
+host: University of Nicosia (MOFC) with Walmart
+domain: business-operations
+dataTypes: [tabular, time-series]
+taskTypes: [forecasting]
+field: Retail demand forecasting
+modality: [Daily hierarchical retail unit sales, prices, calendar events]
+tasks: [28-day multi-horizon hierarchical point forecasting]
+techniques:
+  - tabular-learning
+  - gradient-boosting
+  - hierarchical-labels
+  - imbalance-handling
+  - ensembling
+  - grouped-cv
+metric:
+  name: Weighted Root Mean Squared Scaled Error (WRMSSE)
+  summary: "Weighted average of scale-normalised root mean squared errors across all 42,840 time series spanning 12 hierarchical aggregation levels, weighted by recent dollar sales."
+constraints: { runtime: "Predictions submitted as a file for 30,490 bottom-level SKU-store series × 28 days", hardware: "Participants' own hardware", internet: true }
+summary: "The competition asked participants to forecast 28 days of daily unit sales for 30,490 Walmart item–store series across three US states, evaluated jointly across all 42,840 series of a 12-level hierarchy by dollar-weighted RMSSE. The winning solution by YeonJun In combines recursive and direct LightGBM models trained with a Tweedie objective across three partial-pooling levels (store, store–category and store–department) into an equal-weighted ensemble of 220 models. It scored 0.520 WRMSSE on the private evaluation period, ahead of 0.528 for second place."
+winningIdea: "Rather than fitting one global model over all 30,490 series or separate local models per SKU, the winner trains LightGBM models with a Tweedie loss at three intermediate pooling levels (10 store, 30 store–category and 70 store–department groups), combining both recursive one-step-ahead and direct multi-horizon formulations, and averages all 220 models with equal weights."
+solutions:
+  - rank: 1
+    team: YeonJun In
+    members: [{ name: "YeonJun In" }]
+    writeup: https://github.com/Mcompetitions/M5-methods
+    code:
+      - { label: "Official M5 winning methods archive", url: "https://github.com/Mcompetitions/M5-methods" }
+  - rank: 2
+    team: Matthias Anderer
+    members: [{ name: "Matthias Anderer" }]
+    writeup: https://github.com/Mcompetitions/M5-methods
+    note: "Scored 0.528 WRMSSE using gradient-boosted trees and neural network forecasts combined across hierarchical levels."
+deployability:
+  score: 5
+  verdict: "LightGBM models trained at store, store–category and store–department levels run in minutes on standard CPUs, use only standard sales, price and calendar tables, and require no proprietary dependencies. The full 220-model ensemble can be trimmed to a single pooling level for rapid daily replenishment."
+  inference: "CPU-only LightGBM inference over 30,490 series × 28 days takes minutes on a multi-core server."
+  models: "Up to 220 LightGBM models spanning recursive and direct strategies across store (10), store–category (30) and store–department (70) subsets."
+  training: "Trains on multi-core CPU workstations without GPUs; partitioned pooling keeps each model's memory footprint modest."
+  externalData: "None; only the provided sales, sell-price and calendar tables."
+  licences:
+    code: "Archived publicly in Mcompetitions/M5-methods (check repository licence)."
+    data: "Walmart M5 dataset released for academic and competition use under Kaggle terms."
+    weights: "Retrain directly from the tabular pipeline."
+  risks:
+    - "Simple equal-weight averaging of bottom-level forecasts is coherent across levels by summation, but systematic bias at the bottom level accumulates when aggregated to total company sales."
+    - "Retail demand undergoes structural breaks (promotions, stockouts, macro shocks); recursive models propagate early-horizon errors if actual sales diverge sharply."
+    - "Prices in the M5 dataset are weekly averages; unobserved flash discounts or stockouts can distort historical demand labels."
+related:
+  - otto-recommender-system
+  - optiver-trading-at-the-close
+  - amex-default-prediction
+papers:
+  - { label: "In Y., Jung J.-Y. (2022). Simple averaging of direct and recursive forecasts via partial pooling using machine learning. International Journal of Forecasting 38(4), 1386–1399.", url: "https://doi.org/10.1016/j.ijforecast.2021.09.014" }
+  - { label: "Makridakis S., Spiliotis E., Assimakopoulos V. (2022). M5 accuracy competition: Results, findings, and conclusions. International Journal of Forecasting 38(4), 1346–1364.", url: "https://doi.org/10.1016/j.ijforecast.2021.11.013" }
+dataLinks:
+  - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/m5-forecasting-accuracy/data" }
+priority: 12
+updated: "2026-12-09"
+---
+
+## Background
+
+Retail chains replenish thousands of individual products across dozens of stores every day. Forecasts are needed simultaneously at multiple levels of aggregation: store managers order individual stock-keeping units (SKUs), regional buyers plan by department and state, and finance teams project total company revenue. Classical statistical forecasting methods (exponential smoothing, ARIMA) fit one model per series, which fails when daily SKU-level counts are mostly zeros with occasional spikes.
+
+The **M5 Forecasting Accuracy** competition was the fifth instalment of Spyros Makridakis's M-competitions, hosted by the Makridakis Open Forecasting Center at the University of Nicosia using five years of real Walmart retail sales data. Unlike earlier M-competitions, M5 provided grouped hierarchical series together with explanatory variables (prices, calendar holidays and Supplemental Nutrition Assistance Program benefit dates), enabling a systematic comparison between statistical methods and machine learning.
+
+<Deep title="Structure of the 12-level Walmart hierarchy" kind="domain">
+
+The dataset covers **3,049 unique products** sold across **10 stores** in three US states (California: 4 stores; Texas: 3; Wisconsin: 3), organised into **3 categories** (Hobbies, Foods, Household) and **7 departments**. Summing the $3{,}049 \times 10 = 30{,}490$ bottom-level item–store series across every grouping defines **12 hierarchical levels** totalling **42,840 time series**:
+
+- Level 1: Total across all products and stores (1 series).
+- Level 2–5: State (3), Store (10), Category (3), Department (7).
+- Level 6–9: State × Category (9), State × Department (21), Store × Category (30), Store × Department (70).
+- Level 10–12: Product (3,049), Product × State (9,147), Product × Store (30,490).
+
+A forecast submitted for the 30,490 bottom-level series determines all 42,840 series uniquely by bottom-up summation. At the bottom level, the majority of daily observations are zero (intermittent demand); at Level 1, total daily unit sales exceed tens of thousands and show smooth weekly and seasonal cycles.
+</Deep>
+
+## Data
+
+Each bottom-level series spans **1,941 daily observations** (2011-01-29 to 2016-05-22) for the final evaluation phase, accompanied by weekly store-level selling prices and a calendar table marking national, cultural, religious and sporting events as well as state-specific **SNAP** (food stamp) payout days. Competitors submitted point forecasts for the next $h = 28$ days for all 30,490 bottom-level series.
+
+## Evaluation metric
+
+For any series $i \in \{1, \dots, 42{,}840\}$ with historical observations $Y_1, \dots, Y_n$ (starting from its first non-zero sale) and 28-day test actuals $Y_{n+1}, \dots, Y_{n+h}$ versus forecasts $\hat Y_{n+1}, \dots, \hat Y_{n+h}$, the **Root Mean Squared Scaled Error (RMSSE)** is
+
+$$
+\mathrm{RMSSE}_i = \sqrt{\frac{\frac{1}{h}\sum_{t=n+1}^{n+h}(Y_{i,t} - \hat Y_{i,t})^2}{\frac{1}{n-1}\sum_{t=2}^{n}(Y_{i,t} - Y_{i,t-1})^2}} .
+$$
+
+The denominator is the in-sample mean squared error of the one-step naive persistence forecast $\hat Y_t = Y_{t-1}$, making $\mathrm{RMSSE}_i$ scale-invariant across slow-moving and fast-moving products.
+
+Each series receives a weight $w_i$ proportional to its cumulative dollar sales (units × selling price) during the last 28 days of training, normalised so that the weights sum to $1/12$ within each of the 12 levels. The competition score is
+
+$$
+\mathrm{WRMSSE} = \sum_{i=1}^{42{,}840} w_i\,\mathrm{RMSSE}_i .
+$$
+
+<Deep title="Consequences of equal level weights in WRMSSE" kind="math">
+
+Because each of the 12 levels carries equal total weight $1/12 \approx 8.33\%$, a single aggregate series at Level 1 (total company sales) has the **same weight** as all 30,490 individual item–store series at Level 12 combined:
+
+$$
+w_{\text{Level 1}} = \frac{1}{12} \approx 0.0833,
+\qquad
+\bar w_{\text{Level 12}} = \frac{1}{12 \times 30{,}490} \approx 2.73 \times 10^{-6} .
+$$
+
+Consider a systematic $+2\%$ upward bias on every bottom-level SKU. At Level 12, random daily noise dominates each series, so a $+2\%$ bias barely changes individual RMSSE values. When summed across 30,490 series to form Level 1, the zero-mean noise cancels at rate $1/\sqrt{N}$, whereas the $+2\%$ bias adds coherently across every item and inflates Level 1 RMSSE drastically.
+
+The naive seasonal baseline (repeating the same day one week earlier) and classical exponential smoothing both struggle at the top levels unless bottom-level predictions are unbiased in expectation. This property directly favours proper mean-estimating objectives such as the Tweedie deviance.
+</Deep>
+
+<Foundation id="tweedie-and-count-losses" />
+
+## Winning solution
+
+YeonJun In, then an undergraduate student at Kyung Hee University, won first place with a private WRMSSE of **0.520** (later published as the **Direct–Recursive Forecast Averaging Method, DRFAM**, in In and Jung, 2022). The pipeline relies exclusively on LightGBM without deep learning or external data.
+
+<Pipeline steps={[
+  {tag: "Features", title: "Lags, rolling stats, calendar", detail: "multi-window lags, price ratios, holidays and state SNAP flags"},
+  {tag: "Pool", title: "Three partial-pooling levels", detail: "store (10), store–category (30) and store–department (70)"},
+  {tag: "Strategies", title: "Recursive + direct LightGBM", detail: "Tweedie loss across both one-step recursive and direct horizons"},
+  {tag: "Combine", title: "Simple equal-weight mean", detail: "220 LightGBM models averaged without meta-weights"}
+]} caption="YeonJun In's DRFAM pipeline for M5 Forecasting Accuracy." />
+
+<Diagram
+  id="m5-drfam-pooling"
+  caption="Partial hierarchical pooling and dual-horizon ensembling in YeonJun In's 1st-place M5 solution: 30,490 SKU–store series are partitioned at store (10), store–category (30) and store–department (70) levels across recursive and direct Tweedie LightGBM models, averaged equally across 220 models to score 0.520 WRMSSE."
+/>
+
+<Foundation id="gradient-boosting" />
+
+### Partial pooling across hierarchical groups
+
+Two extreme ways to train gradient-boosted trees on 30,490 series are:
+
+1. **Full pooling (1 global model):** shares statistical strength across all items and stores, but mixes heterogeneous dynamics (for example California food demand and Wisconsin household goods) inside the same tree splits.
+2. **No pooling (30,490 local models):** separates every SKU, but leaves each tree with fewer than 2,000 mostly-zero rows and no cross-item information.
+
+YeonJun In trained models at **three intermediate pooling levels**:
+
+- **Store level** (10 separate LightGBM models, one per store);
+- **Store–Category level** (30 models);
+- **Store–Department level** (70 models).
+
+Each level trades sample size against homogeneity differently. Averaging forecasts across all three pooling levels reduced variance compared with any single partition (In and Jung, 2022).
+
+### Recursive versus direct multi-horizon forecasting
+
+To forecast $h = 1, \dots, 28$ days ahead, two standard strategies behave differently across the horizon:
+
+- **Recursive models** predict one day ahead using short lags (such as $Y_{t-1}, Y_{t-7}$ and 7-day rolling means). To predict day $t+2$, the forecast $\hat Y_{t+1}$ is substituted back into the lag features. Recursive models exploit recent observations at short horizons ($h = 1, \dots, 7$), but accumulate prediction error over longer horizons.
+- **Direct models** restrict lag features to shifts of at least $h$ days (or train horizon-grouped models) so that predictions at day $t+28$ never depend on earlier predicted values. Direct models have higher variance at short horizons but avoid recursive error compounding at days 8–28.
+
+Combining recursive and direct models trained with the **Tweedie objective** across the three pooling levels produced up to **220 LightGBM models**, combined by a **simple arithmetic average**.
+
+<Deep title="Direct–recursive variance reduction" kind="math">
+
+Let $e_R(h) = \hat Y_R(h) - Y(h)$ and $e_D(h) = \hat Y_D(h) - Y(h)$ be the errors of a recursive and a direct forecast at horizon $h$, with variances $\sigma_R^2(h), \sigma_D^2(h)$ and correlation $\rho(h) < 1$. Assuming unbiased forecasts, the mean squared error of their equal average $\hat Y_{\mathrm{avg}}(h) = \tfrac12\big(\hat Y_R(h) + \hat Y_D(h)\big)$ is
+
+$$
+\operatorname{Var}\!\big(\hat Y_{\mathrm{avg}}(h) - Y(h)\big) = \frac{1}{4}\sigma_R^2(h) + \frac{1}{4}\sigma_D^2(h) + \frac{1}{2}\rho(h)\,\sigma_R(h)\,\sigma_D(h) .
+$$
+
+For equal variances $\sigma_R = \sigma_D = \sigma$ and correlation $\rho = 0.6$, the ensemble MSE is $\tfrac{1 + 0.6}{2}\sigma^2 = 0.80\,\sigma^2$, a $20\%$ variance reduction without fitting any meta-weights on a noisy 28-day validation window. In and Jung (2022) report that equal-weight averaging outperformed learned weighting schemes on out-of-sample evaluation periods because the 28-day test window shifts across calendar seasons.
+</Deep>
+
+### Feature engineering and validation
+
+Features captured five groups of domain signals:
+
+- **Calendar and seasonality:** day of week, day of month, week of year, and indicators for sporting, cultural, national and religious events.
+- **SNAP benefit days:** binary indicators per state capturing predictable early-month demand surges in food departments.
+- **Price dynamics:** current selling price, relative change against historical mean and rolling price momentum.
+- **Lag and rolling statistics:** multi-horizon lags and rolling means and standard deviations (for example 7-, 14-, 28- and 60-day windows), shifted appropriately for direct versus recursive models.
+- **Local cross-validation:** multiple rolling 28-day validation blocks were evaluated with the exact WRMSSE metric to monitor both mean score and cross-level error stability, guarding against overfitting to the single 28-day public validation window.
+
+<Deep title="Tweedie LightGBM configuration" kind="code">
+
+A Nolad illustration of the LightGBM Tweedie training configuration used across partial-pooling subsets; the official winning implementation is archived in `Mcompetitions/M5-methods`.
+
+```python
+import lightgbm as lgb
+
+params = {
+    "objective": "tweedie",
+    "tweedie_variance_power": 1.1,   # near-Poisson compound Poisson-Gamma
+    "metric": "rmse",
+    "learning_rate": 0.03,
+    "num_leaves": 127,
+    "min_data_in_leaf": 100,
+    "feature_fraction": 0.6,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "force_row_wise": True,
+}
+```
+<Source href="https://github.com/Mcompetitions/M5-methods">Mcompetitions/M5-methods (GitHub)</Source>
+</Deep>
+
+## Other top solutions
+
+**Second place (Matthias Anderer, WRMSSE 0.528)** and other top-five solutions similarly relied on LightGBM with Tweedie loss, supplemented by neural network forecasts (such as DeepAR or N-BEATS) or post-hoc level-1 multiplicative adjustments. Makridakis et al. (2022) analysed all 50 top submissions and reported that **gradient-boosted trees dominated the accuracy track**, with hybrid ML ensembles outperforming every classical statistical benchmark (including ETS and ARIMA) by over 20% in WRMSSE.
+
+## Comparison with other competitions
+
+- **Optiver Trading at the Close** also forecasts tabular time series, but over 10-second intraday intervals with strong cross-sectional coupling across 200 stocks, where combining CatBoost with GRU and Transformer architectures outperformed trees alone.
+- **OTTO Recommender System** shares the `business-operations` domain and LightGBM ranking, but frames session behaviour as retrieval-and-ranking rather than count forecasting.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | Multi-core CPU workstation; 220 LightGBM models trained across partial-pooling partitions. |
+| Retail replenishment | One store–department LightGBM partition (direct + recursive pair) runs on CPU in minutes per nightly batch. |
+| Production ERP | Integrate stockout censoring, promotional calendars and periodic retraining to prevent top-level bias drift. |
+
+<Callout kind="deploy" title="Reduced configuration">
+A single partial-pooling partition (store–department) pairing one recursive and one direct Tweedie LightGBM model captures the core mechanism of DRFAM on commodity CPU hardware. Monitor top-level aggregate bias separately from SKU-level error, because small per-SKU biases compound linearly when summed across thousands of items.
+</Callout>

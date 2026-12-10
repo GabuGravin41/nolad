@@ -1,0 +1,182 @@
+---
+slug: the-biomassters
+title: "The BioMassters (2023)"
+shortTitle: The BioMassters
+kaggleSlug: the-biomassters
+kaggleUrl: https://www.drivendata.org/competitions/99/biomass-estimation/
+platform: DrivenData
+year: 2023
+dates: { start: "2022-11-01", end: "2023-01-31" }
+host: DrivenData with the Finnish Forest Centre, ESA and Radiant Earth Foundation
+domain: earth-climate-energy
+dataTypes: [images, time-series]
+taskTypes: [regression]
+field: Forest carbon monitoring and remote sensing
+modality: [12-month Sentinel-1 SAR and Sentinel-2 optical multispectral satellite time series]
+tasks: [pixel-wise above-ground biomass regression]
+techniques:
+  - remote-sensing-fusion
+  - semantic-segmentation
+  - unet
+  - transformers
+  - tta
+  - ensembling
+metric:
+  name: Root Mean Squared Error (RMSE)
+  summary: "Pixel-wise RMSE (in tonnes per hectare) between predicted and LiDAR-derived above-ground forest biomass across 256 × 256 pixel (2,560 × 2,560 m) chips, averaged over test chips."
+constraints: { runtime: "Predictions submitted as GeoTIFF biomass maps; prize winners required to release reproducible MIT-licensed code", hardware: "Participants' own hardware", internet: true }
+summary: "Hosted on DrivenData with the Finnish Forest Centre, The BioMassters asked participants to estimate yearly pixel-wise above-ground forest biomass (tonnes/ha) across 2,560 × 2,560 m patches of Finnish boreal forests from 12 monthly composites of Sentinel-1 radar and Sentinel-2 optical satellite imagery, against airborne LiDAR ground truth. First-place winner Kirill Brodt combined Sentinel-1 and Sentinel-2 into a 15-band monthly stack processed by a shared-encoder U-Net with temporal self-attention aggregation and test-time augmentation, cutting RMSE from the ~101.98 baseline to 27.63 and releasing MIT-licensed code."
+winningIdea: "Combining all-weather Sentinel-1 radar backscatter with Sentinel-2 optical reflectance across 12 monthly frames into a 15-band temporal stack lets a U-Net with a shared spatial encoder and temporal self-attention down-weight cloudy or snow-covered months automatically and fuse seasonal phenology into dense 10 m biomass maps."
+solutions:
+  - rank: 1
+    team: Kirill Brodt
+    members: [{ name: "Kirill Brodt", handle: "kbrodt" }]
+    writeup: https://github.com/drivendataorg/the-biomassters
+    code:
+      - { label: "Official DrivenData MIT winners repository", url: "https://github.com/drivendataorg/the-biomassters" }
+deployability:
+  score: 5
+  verdict: "DrivenData requires winning solutions to be packaged as reproducible MIT-licensed open-source software, and the inputs are freely available European Space Agency Sentinel-1 and Sentinel-2 satellite products updated globally every 5–6 days. Applying the model outside boreal Finnish forests requires local LiDAR calibration data."
+  inference: "One U-Net forward pass per 256 × 256 chip (6.55 km²); maps entire regional forest inventories in minutes on a single GPU."
+  models: "Shared-encoder U-Net with temporal self-attention across 12 monthly 15-band Sentinel-1/2 composites, evaluated with test-time augmentation."
+  training: "Trained with AdamW, cosine annealing and RMSE loss on 13,000+ Finnish forest chips; runs on single- or multi-GPU workstations."
+  externalData: "None; relies solely on public ESA Sentinel-1/2 satellite inputs and Finnish Forest Centre LiDAR targets."
+  licences:
+    code: "MIT licence (drivendataorg/the-biomassters)."
+    data: "BioMassters benchmark dataset released openly (NeurIPS 2023 Datasets and Benchmarks Track)."
+    weights: "Reproducible from the official MIT-licensed DrivenData repository."
+  risks:
+    - "Training chips come exclusively from Finnish boreal forests (pine, spruce, birch); tropical rainforests, savannas and arid woodlands have completely different canopy structure and SAR saturation regimes."
+    - "C-band Sentinel-1 radar backscatter saturates in very dense old-growth stands, making optical multispectral bands and seasonal context necessary to resolve high-biomass tails."
+    - "Satellite orbit geometry, winter snow cover and cloud masks vary across years; operational pipelines need consistent cloud-masking and SAR radiometric calibration."
+related:
+  - google-research-identify-contrails-reduce-global-warming
+  - leap-atmospheric-physics-ai-climsim
+  - cgiar-crop-yield-prediction
+papers:
+  - { label: "Nascetti A., Yadav R., Brodt K., Qu Q., Fan H., Shendryk Y., Shah I., Chung C. (2023). BioMassters: A benchmark dataset for forest biomass estimation using multi-modal satellite time-series. NeurIPS Datasets and Benchmarks.", url: "https://datasets-benchmarks-proceedings.neurips.cc/paper_files/paper/2023/hash/35a9c1130e1312798863532578283400-Abstract-Datasets_and_Benchmarks.html" }
+  - { label: "Ronneberger O., Fischer P., Brox T. (2015). U-Net: Convolutional networks for biomedical image segmentation. MICCAI.", url: "https://arxiv.org/abs/1505.04597" }
+dataLinks:
+  - { label: "Competition page (DrivenData)", url: "https://www.drivendata.org/competitions/99/biomass-estimation/" }
+  - { label: "Official winners repository (GitHub)", url: "https://github.com/drivendataorg/the-biomassters" }
+priority: 8
+updated: "2026-12-09"
+---
+
+## Scientific background
+
+Forests store roughly half of terrestrial organic carbon, and quantifying **above-ground biomass (AGBM)**—the mass of living woody vegetation per unit area, measured in tonnes per hectare—is foundational for national carbon accounting, climate modelling and deforestation monitoring. Airborne **LiDAR** (Light Detection and Ranging) paired with field forest inventories measures canopy height and biomass accurately, but aerial campaigns are expensive and cover a country only every several years.
+
+By contrast, the European Space Agency's **Sentinel-1** (synthetic aperture radar, SAR) and **Sentinel-2** (multispectral optical, MSI) satellites image the Earth freely at 10-metre resolution every 5 to 6 days. **The BioMassters** competition—hosted on **DrivenData** with the **Finnish Forest Centre**, ESA and Radiant Earth—asked whether machine learning models trained on 12-month Sentinel-1 and Sentinel-2 time series can predict LiDAR-quality dense AGBM maps at 10 m pixel resolution.
+
+<Deep title="Why fusing SAR (Sentinel-1) and Optical (Sentinel-2) beats either sensor alone" kind="domain">
+
+- **Sentinel-2 (optical multispectral):** captures visible, red-edge and short-wave infrared reflectance sensitive to chlorophyll content, leaf area index and species composition (deciduous birch versus evergreen spruce/pine). However, optical imagery is blocked completely by clouds and polar winter darkness.
+- **Sentinel-1 (C-band SAR):** active microwave radar penetrates clouds and operates day and night in all weather. Dual-polarisation backscatter (VV and VH across ascending and descending orbits) responds to canopy roughness, branch volume and moisture, though signal saturates in very dense stands.
+- **12-month phenology:** observing the same forest chip from September through August reveals leaf-on/leaf-off deciduous cycles, snowmelt timing and bare-soil contrast that single-date snapshots miss.
+</Deep>
+
+## Data
+
+The benchmark (later published at NeurIPS 2023 by Nascetti, Yadav, Brodt et al.) spans **13,000+ patches** across Finland, each covering **$2{,}560 \times 2{,}560\text{ m}$** ($256 \times 256$ pixels at 10 m spacing). For each chip, participants received up to **12 monthly composites** (September through August preceding the LiDAR survey) of:
+
+- **Sentinel-1:** 4 bands (VV and VH backscatter for ascending and descending orbits);
+- **Sentinel-2:** 11 bands (multispectral reflectance channels plus cloud probability).
+
+Ground-truth target maps are $256 \times 256$ continuous raster grids of above-ground biomass in tonnes/ha derived from Finnish Forest Centre airborne LiDAR and field plots. Some monthly frames are missing or heavily obscured by clouds or snow.
+
+## Evaluation metric
+
+For each test chip $c \in \{1, \dots, C\}$ of $256 \times 256 = 65{,}536$ pixels with true biomass $y_{c,p} \ge 0$ and predicted biomass $\hat y_{c,p}$, the chip RMSE is
+
+$$
+\mathrm{RMSE}_c = \sqrt{\frac{1}{65{,}536}\sum_{p=1}^{65{,}536}\big(y_{c,p} - \hat y_{c,p}\big)^2},
+\qquad
+\mathrm{score} = \frac{1}{C}\sum_{c=1}^{C}\mathrm{RMSE}_c .
+$$
+
+The competition benchmark baseline scored approximately **101.98 RMSE**.
+
+<Deep title="Optimising chip-averaged RMSE directly" kind="math">
+
+Notice that the metric averages the **square root** of each chip's mean squared error across chips, rather than taking one global square root over all pixels:
+
+$$
+\frac{1}{C}\sum_{c=1}^{C} \sqrt{\mathrm{MSE}_c} \;\le\; \sqrt{\frac{1}{C}\sum_{c=1}^{C}\mathrm{MSE}_c}
+$$
+
+by Jensen's inequality (since $u \mapsto \sqrt{u}$ is concave). Under chip-wise RMSE loss, a chip with small error $\mathrm{RMSE}_c$ has a larger gradient magnitude proportional to $1 / (2\,\mathrm{RMSE}_c)$ than a noisy high-biomass chip, which balances training gradients across low-biomass peatlands and dense timber stands. Adding a small $\epsilon > 0$ inside the square root ($\sqrt{\mathrm{MSE}_c + \epsilon}$) keeps gradients finite whenever a batch chip approaches zero error.
+</Deep>
+
+## Winning solution
+
+**Kirill Brodt (`kbrodt`)** won first place on DrivenData with a private RMSE of **27.63**—a 73% error reduction relative to the ~101.98 baseline—and co-authored the subsequent NeurIPS 2023 benchmark paper. In accordance with DrivenData's open-source prize policy, the full winning code is published under the **MIT licence** in `drivendataorg/the-biomassters`.
+
+<Pipeline steps={[
+  {tag: "Stack", title: "15-band × 12-month composite", detail: "aligns 4 Sentinel-1 SAR + 11 Sentinel-2 optical bands per month"},
+  {tag: "Encode", title: "Shared spatial U-Net encoder", detail: "extracts multi-scale 2D feature maps independently for each month"},
+  {tag: "Fuse", title: "Temporal self-attention", detail: "aggregates 12 monthly feature maps, down-weighting clouds & snow"},
+  {tag: "Decode", title: "U-Net decoder + TTA", detail: "AdamW, CosineAnnealingLR, RMSE loss → 27.63 private RMSE"}
+]} caption="Kirill Brodt's 1st-place MIT-licensed solution for DrivenData's The BioMassters." />
+
+<Diagram
+  id="biomassters-sar-optical"
+  caption="Kirill Brodt's 1st-place DrivenData BioMassters architecture: 12 monthly 15-band Sentinel-1 SAR and Sentinel-2 optical composites pass through a shared spatial U-Net encoder, temporal self-attention across the 12 months, and a U-Net decoder with test-time augmentation, lowering RMSE from ~101.98 to 27.63."
+/>
+
+<Foundation id="unet" />
+
+<Foundation id="attention-transformers" />
+
+### Shared-encoder spatial–temporal U-Net
+
+Stacking all $12 \times 15 = 180$ channels directly into the first convolution of a standard 2D U-Net forces the first layer to learn redundant spatial filters for every month and breaks down gracefully when specific months are missing or cloud-covered.
+
+Kirill Brodt's architecture instead separates spatial feature extraction from temporal fusion:
+
+1. **15-band monthly fusion:** each month $t \in \{1, \dots, 12\}$ forms a 15-channel $256 \times 256$ tensor combining Sentinel-1 SAR and Sentinel-2 optical bands (with missing values cleanly handled).
+2. **Shared 2D encoder:** a single U-Net encoder processes every monthly frame with shared weights, producing multi-scale spatial feature pyramids for all 12 months.
+3. **Temporal self-attention aggregation:** across the 12 monthly embeddings at each spatial scale, self-attention weighs informative cloud-free growing-season optical frames and clean radar frames while suppressing winter snow or cloud-occluded frames.
+4. **U-Net decoder and TTA:** the aggregated multi-scale pyramid feeds a standard U-Net decoder predicting non-negative pixel-wise AGBM maps, trained with **AdamW**, **CosineAnnealingLR** and **RMSE loss**, and evaluated with geometric **test-time augmentation** (flips and $90^\circ$ rotations, valid because satellite nadir/orthorectified chips have no canonical north-up orientation for local biomass).
+
+<Deep title="Temporal self-attention pooling across monthly satellite feature maps" kind="code">
+
+A Nolad illustration of applying shared spatial encoding followed by per-pixel temporal self-attention across $T = 12$ monthly feature maps.
+
+```python
+import torch
+import torch.nn as nn
+
+class TemporalPixelAttention(nn.Module):
+    """Fuse T monthly feature maps (B, T, C, H, W) into (B, C, H, W) via temporal self-attention."""
+    def __init__(self, channels: int, heads: int = 4):
+        super().__init__()
+        self.attn = nn.MultiheadAttention(channels, heads, batch_first=True)
+        self.norm = nn.LayerNorm(channels)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        B, T, C, H, W = x.shape
+        # Treat each pixel's T-month trajectory as a length-T sequence
+        seq = x.permute(0, 3, 4, 1, 2).reshape(B * H * W, T, C)
+        out, _ = self.attn(seq, seq, seq, need_weights=False)
+        out = self.norm(seq + out).mean(dim=1)  # (B*H*W, C)
+        return out.view(B, H, W, C).permute(0, 3, 1, 2)
+```
+</Deep>
+
+## Comparison with other competitions
+
+- **Google Research Identify Contrails** also processes temporal multi-band satellite imagery (GOES-16 infrared over minutes rather than Sentinel-1/2 over 12 months) and found that temporal context separated persistent physical structure from transient clouds.
+- **CGIAR Crop Yield Prediction** (on Zindi) likewise relies on Sentinel-2 seasonal time series, using domain vegetation indices and gradient-boosted trees where ground-truth labels are sparse plot-level scalars rather than dense LiDAR rasters.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | Multi-modal 12-month U-Net training on GPU workstation; MIT-licensed reproducible code archived on GitHub. |
+| National forestry agency | Runs over open ESA Sentinel-1/2 archives on a single GPU to update wall-to-wall 10 m biomass maps annually between expensive LiDAR flights. |
+| Global carbon MRV | Requires local LiDAR or field-plot retraining before transferring from Finnish boreal forests to temperate or tropical biomes. |
+
+<Callout kind="deploy" title="Reduced configuration">
+Clone `drivendataorg/the-biomassters` (MIT licence), assemble 12-month 15-band Sentinel-1/2 composites from open Copernicus archives, and run a single shared-encoder temporal-attention U-Net without heavy ensembling. Re-calibrate on local LiDAR reference plots whenever moving outside boreal conifer/birch ecosystems.
+</Callout>

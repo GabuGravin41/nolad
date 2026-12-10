@@ -1,0 +1,201 @@
+---
+slug: feedback-prize-english-language-learning
+title: "Feedback Prize English Language Learning (2022)"
+shortTitle: Feedback Prize ELL
+kaggleSlug: feedback-prize-english-language-learning
+kaggleUrl: https://www.kaggle.com/competitions/feedback-prize-english-language-learning
+platform: Kaggle
+year: 2022
+dates: { start: "2022-08-30", end: "2022-11-29" }
+host: Vanderbilt University and The Learning Agency Lab
+domain: education
+dataTypes: [text]
+taskTypes: [regression, ordinal-grading]
+field: Automated essay scoring and second-language assessment
+modality: [English student essays (grades 8–12)]
+tasks: [six-target multi-output text regression]
+techniques:
+  - transformers
+  - pseudo-labelling
+  - external-data
+  - pretrained-embeddings
+  - ensembling
+  - grouped-cv
+metric:
+  name: Mean Column-wise Root Mean Squared Error (MCRMSE)
+  summary: "Mean of the six per-trait RMSE values across cohesion, syntax, vocabulary, phraseology, grammar and conventions, each graded from 1.0 to 5.0."
+constraints: { runtime: "9 h GPU notebook", hardware: "Kaggle GPU notebook (P100/T4)", internet: false }
+summary: "The competition asked participants to score essays written by 8th- to 12th-grade English Language Learners along six analytic proficiency measures—cohesion, syntax, vocabulary, phraseology, grammar and conventions—on a 1.0 to 5.0 scale under Mean Column-wise RMSE. The winning solution by Rohit Singh trains a diverse suite of DeBERTa-v3 transformers in two stages using pseudo-labels over earlier unlabelled Feedback Prize essays, augments them with Ridge and Support Vector Regression heads on extracted embeddings, and combines predictions with per-column non-negative least squares."
+winningIdea: "With only 3,911 labelled essays, fine-tuning large encoder transformers directly overfits quickly. Pre-training DeBERTa-v3 models on pseudo-labelled essays from earlier Feedback Prize corpora before fine-tuning on stratified folds, pairing end-to-end transformers with linear/kernel regressors (Ridge and SVR) over frozen embeddings, and fitting separate optimal blend weights per rubric trait minimises MCRMSE cleanly."
+solutions:
+  - rank: 1
+    team: Rohit Singh
+    members: [{ name: "Rohit Singh", handle: "rohitsingh02" }]
+    writeup: https://github.com/rohitsingh02/kaggle-feedback-english-language-learning-1st-place-solution
+    code:
+      - { label: "1st-place solution repository", url: "https://github.com/rohitsingh02/kaggle-feedback-english-language-learning-1st-place-solution" }
+deployability:
+  score: 4
+  verdict: "A single DeBERTa-v3-base or large encoder scores an essay in tens of milliseconds on a single GPU (or under a second on CPU), and the full training code is public on GitHub. Classroom deployment requires rubric alignment, calibration checks across first-language groups, and human review for high-stakes grading."
+  inference: "One encoder forward pass per essay (up to ~1,024 tokens); hundreds of essays per minute on a single T4 GPU."
+  models: "Multi-stage pseudo-labelled DeBERTa-v3 backbones plus Ridge/SVR embedding regressors combined with column-wise non-negative least squares."
+  training: "Two-stage fine-tuning (pseudo-label pre-training followed by 4/5-fold fine-tuning) on 3,911 labelled essays plus ~15k–20k unlabelled essays; hours per backbone on a single GPU."
+  externalData: "Earlier Feedback Prize essay corpora (Feedback 1 and 2) used solely as unlabelled text for pseudo-labelling."
+  licences:
+    code: "Public GitHub repository (rohitsingh02; check licence file)."
+    data: "ELLIPSE corpus released for the competition under Kaggle terms."
+    weights: "Pretrained DeBERTa-v3 weights under MIT licence; retrain from the repository scripts."
+  risks:
+    - "Training essays are drawn from US 8th–12th grade ELL prompts; scores can shift on new essay genres, shorter responses or different English varieties."
+    - "MCRMSE rewards predicting conditional means toward the centre of the 1.0–5.0 scale; extreme scores (1.0 and 5.0) are rare and under-predicted without calibration."
+    - "Automated scoring systems must be audited for demographic and first-language fairness before informing grades."
+related:
+  - eedi-mining-misconceptions-in-mathematics
+  - aptos2019-blindness-detection
+  - prostate-cancer-grade-assessment
+papers:
+  - { label: "He P., Gao J., Chen W. (2023). DeBERTaV3: Improving DeBERTa using ELECTRA-style pre-training with gradient-disentangled embedding sharing. ICLR.", url: "https://arxiv.org/abs/2111.09543" }
+  - { label: "Crossley S. et al. (2023). The English Language Learner Insight, Proficiency and Skills Evaluation (ELLIPSE) corpus. International Journal of Learner Corpus Research.", url: "https://doi.org/10.1075/ijlcr.22014.cro" }
+dataLinks:
+  - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/feedback-prize-english-language-learning/data" }
+priority: 17
+updated: "2026-12-09"
+---
+
+## Background
+
+English Language Learners (ELLs) make up a large and growing share of secondary school students worldwide. Detailed formative feedback—distinguishing whether a student struggles with vocabulary, sentence syntax, discourse cohesion or mechanics—helps teachers target instruction far better than a single holistic grade. Manual analytic scoring by trained raters is slow and expensive, leaving most classrooms with sparse feedback.
+
+Vanderbilt University and The Learning Agency Lab released the **ELLIPSE** corpus of argumentative essays written by 8th- to 12th-grade English Language Learners, scored by trained human raters across six analytic dimensions, and asked competitors to predict all six scores simultaneously within a 9-hour offline Kaggle notebook.
+
+## Data
+
+The labelled training set contains **3,911 essays**, each scored on **six traits** in half-point increments from $1.0$ to $5.0$:
+
+- **Cohesion:** logical connection between ideas and paragraphs;
+- **Syntax:** variety and accuracy of sentence structures;
+- **Vocabulary:** breadth and appropriateness of word choice;
+- **Phraseology:** idiomatic multi-word expressions and collocations;
+- **Grammar:** grammatical accuracy;
+- **Conventions:** spelling, punctuation and capitalisation.
+
+The six targets are strongly correlated (pairwise Pearson correlations typically between 0.65 and 0.85), because overall writing proficiency raises all six dimensions together, yet systematic differences remain—for example, a student with rich vocabulary can still score lower on spelling conventions. Earlier Feedback Prize competitions (Persuasive Writing and Effectiveness) supplied thousands of additional unlabelled essays from the same student population, which proved valuable for semi-supervised pseudo-labelling.
+
+## Evaluation metric
+
+With $M = 6$ target columns and $N$ test essays, let $y_{ij}$ and $\hat y_{ij}$ be the true and predicted scores of essay $i$ on trait $j$. **Mean Column-wise Root Mean Squared Error (MCRMSE)** averages the six individual RMSEs:
+
+$$
+\mathrm{RMSE}_j = \sqrt{\frac{1}{N}\sum_{i=1}^{N}\big(y_{ij} - \hat y_{ij}\big)^2},
+\qquad
+\mathrm{MCRMSE} = \frac{1}{6}\sum_{j=1}^{6}\mathrm{RMSE}_j .
+$$
+
+<Deep title="Why MCRMSE favours multi-task backbones and per-column ensembling" kind="math">
+
+Let $e_{ij} = \hat y_{ij} - y_{ij}$ be the prediction error. Minimising $\mathrm{RMSE}_j$ is equivalent to minimising the mean squared error $\tfrac1N \sum_i e_{ij}^2$ for each column $j$, whose population minimiser is the conditional mean $\hat y_j^*(x) = \mathbb{E}[Y_j \mid x]$.
+
+Training a single **multi-task** transformer on all six targets jointly shares statistical strength across the correlated traits: gradients from all six heads regularise the shared representation on only 3,911 training examples.
+
+At the ensembling stage, however, suppose $K$ diverse models produce out-of-fold predictions $\hat y_{ij}^{(1)}, \dots, \hat y_{ij}^{(K)}$ for trait $j$. Fitting a single global weight vector $w \in \mathbb{R}^K_{\ge 0}$ forces the same blend for spelling conventions (which benefits from character-sensitive or longer-context models) as for discourse cohesion. Solving six independent non-negative least-squares problems,
+
+$$
+w^{(j)} = \arg\min_{w \ge 0,\; \sum_k w_k = 1} \sum_{i=1}^{N}\left(y_{ij} - \sum_{k=1}^{K} w_k\,\hat y_{ij}^{(k)}\right)^2,
+$$
+
+is guaranteed to achieve out-of-fold MCRMSE less than or equal to any single shared blend, while the non-negativity and unit-sum constraints prevent overfitting the blend weights on 3,911 essays.
+</Deep>
+
+## Winning solution
+
+Rohit Singh (`rohitsingh02`) finished first and released his complete configuration-driven training pipeline on GitHub. The solution combines multi-stage pseudo-labelled **DeBERTa-v3** encoders with embedding-based linear/kernel regressors and column-wise weighted ensembling.
+
+<Pipeline steps={[
+  {tag: "Split", title: "Multi-label stratified CV", detail: "preserves joint score distributions across folds on 3,911 essays"},
+  {tag: "Stage 1", title: "Pseudo-label pre-training", detail: "teacher ensemble labels unlabelled essays from earlier Feedback corpora"},
+  {tag: "Stage 2", title: "Fine-tune DeBERTa-v3", detail: "deberta-v3-large/base with mean/attention pooling and layer-wise LR decay"},
+  {tag: "Head", title: "Ridge & SVR on embeddings", detail: "regularised linear/kernel regressors over extracted transformer vectors"},
+  {tag: "Blend", title: "Column-wise NNLS", detail: "separate non-negative ensemble weights optimised per rubric trait"}
+]} caption="Multi-stage pseudo-labelling and hybrid neural–kernel architecture of the winning Feedback Prize ELL solution." />
+
+<Diagram
+  id="feedback-ell-mcrmse"
+  caption="Rohit Singh's 1st-place Feedback Prize ELL pipeline: multi-stage DeBERTa-v3 models pre-trained on pseudo-labelled essays and fine-tuned on stratified folds are paired with Ridge and SVR heads on extracted embeddings, then blended with per-trait non-negative least squares to minimise MCRMSE across all six rubric scores."
+/>
+
+<Foundation id="attention-transformers" />
+
+### DeBERTa-v3 and small-dataset fine-tuning
+
+**DeBERTa-v3** (He et al., 2023) consistently outperformed RoBERTa and standard BERT across the competition leaderboard. Two architectural factors matter for essay scoring: disentangled relative positional attention captures long-range discourse structure across multi-paragraph essays, and ELECTRA-style replaced-token detection pre-training produces token representations that are sensitive to subtle grammatical and lexical errors.
+
+Because 3,911 essays is small for a 435-million-parameter encoder (`deberta-v3-large`), stable fine-tuning depended on careful regularisation:
+
+- **Multi-label stratified cross-validation** across the six continuous targets so every fold mirrors the joint proficiency distribution.
+- **Layer-wise learning-rate decay (LLRD)** and differential learning rates, updating upper layers faster while preserving pretrained linguistic representations in lower layers.
+- **Pooling heads** (mean pooling, attention pooling and weighted layer pooling over the last several transformer blocks) instead of relying solely on the `[CLS]` token.
+- **Smooth L1 or RMSE loss** directly aligned with MCRMSE, plus frequent mid-epoch validation checks to capture the best checkpoint before overfitting.
+
+### Two-stage pseudo-labelling
+
+With only 3,911 labelled essays, the largest single source of additional signal came from **two-stage pseudo-labelling** (`train_first_step.sh` and `train_second_step.sh` in the winner's repository):
+
+1. Train an initial fold-diverse ensemble of transformers on the 3,911 labelled competition essays.
+2. Predict continuous 6-dimensional soft pseudo-labels on the much larger pool of unlabelled student essays from the earlier Feedback Prize competitions.
+3. **Stage 1 (intermediate pre-training):** train each student backbone on the pseudo-labelled corpus so its weights adapt to student writing style and prompt structure.
+4. **Stage 2 (supervised fine-tuning):** fine-tune the adapted checkpoint on the true competition labels within each fold, preventing any leakage of validation essays into the fold's teacher predictions.
+
+<Foundation id="pseudo-labelling" />
+
+### Hybrid Ridge and SVR heads on frozen embeddings
+
+A distinctive finding of this competition—used alongside end-to-end neural heads across top solutions—was extracting frozen essay embeddings from pretrained or fine-tuned transformers and fitting **Support Vector Regression (SVR)** and **Ridge Regression** directly on those vectors for each of the six traits. On small-sample regression ($N = 3{,}911$), convex kernel and $L_2$-regularised linear heads have lower variance than full neural fine-tuning and added measurable diversity when blended with end-to-end transformers via per-column non-negative least squares.
+
+<Deep title="Per-column non-negative least-squares blending" kind="code">
+
+A Nolad illustration of column-wise constrained blending for MCRMSE across $K$ out-of-fold models.
+
+```python
+import numpy as np
+from scipy.optimize import minimize
+
+def fit_column_weights(oof_preds: np.ndarray, y_true: np.ndarray) -> np.ndarray:
+    """
+    oof_preds: shape (K, N, 6) out-of-fold predictions from K models
+    y_true:    shape (N, 6) ground-truth rubric scores
+    Returns weights of shape (K, 6) summing to 1 per column.
+    """
+    K, _, M = oof_preds.shape
+    weights = np.zeros((K, M))
+    for j in range(M):
+        X = oof_preds[:, :, j].T  # (N, K)
+        y = y_true[:, j]
+        res = minimize(
+            lambda w: np.sqrt(np.mean((X @ w - y) ** 2)),
+            x0=np.full(K, 1.0 / K),
+            bounds=[(0.0, 1.0)] * K,
+            constraints={"type": "eq", "fun": lambda w: np.sum(w) - 1.0},
+        )
+        weights[:, j] = res.x
+    return weights
+```
+</Deep>
+
+<Foundation id="ensembling-tta" />
+
+## Comparison with other competitions
+
+- **Eedi Mining Misconceptions in Mathematics** is the other education competition in this catalogue, framed as zero-shot retrieval and listwise re-ranking over 2,587 misconceptions with 7B–72B decoder LLMs. Feedback Prize ELL shows that for fixed-rubric multi-trait scoring of essays, compact 184M–435M encoder models (`DeBERTa-v3`) with pseudo-labelling remain fast, accurate and economical.
+- **APTOS 2019** and **PANDA** share ordinal grading on a 5- or 6-point scale, where continuous regression outperformed categorical cross-entropy because errors are penalised quadratically with distance.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | 9-hour offline Kaggle notebook; multi-backbone DeBERTa-v3 ensemble plus embedding SVR/Ridge heads. |
+| School or tutoring platform | One pseudo-labelled DeBERTa-v3-base model (~184M parameters, MIT weights) scores an essay in under 50 ms on a single GPU. |
+| High-stakes assessment | Requires prompt-generalisation validation, rater-agreement checks across first-language backgrounds, and human escalation on low-confidence essays. |
+
+<Callout kind="deploy" title="Reduced configuration">
+A single DeBERTa-v3-base or DeBERTa-v3-large model pre-trained on domain pseudo-labels and fine-tuned with multi-task RMSE loss gives an immediately deployable formative writing assistant. Pair predictions with concrete rubric explanations rather than presenting raw decimal numbers to students.
+</Callout>

@@ -1,0 +1,184 @@
+---
+slug: bengaliai-speech
+title: "Bengali.AI Speech Recognition (2023)"
+shortTitle: Bengali.AI Speech Recognition
+kaggleSlug: bengaliai-speech
+kaggleUrl: https://www.kaggle.com/competitions/bengaliai-speech
+platform: Kaggle
+year: 2023
+dates: { start: "2023-07-17", end: "2023-10-17" }
+host: Bengali.AI
+domain: language
+dataTypes: [audio, text]
+taskTypes: [transcription]
+field: Low-resource automatic speech recognition
+modality: [Crowdsourced and out-of-distribution Bengali speech audio]
+tasks: [automatic speech recognition (ASR)]
+techniques:
+  - sequence-to-sequence
+  - spectrograms
+  - transformers
+  - tokeniser-adaptation
+  - domain-augmentation
+  - pseudo-labelling
+  - external-data
+  - threshold-tuning
+metric:
+  name: Word Error Rate (WER)
+  summary: "Total word-level substitutions, deletions and insertions divided by the total number of reference words across the test audio clips, including Bengali punctuation."
+constraints: { runtime: "9 h offline GPU notebook", hardware: "Kaggle GPU notebook (T4/P100)", internet: false }
+summary: "The competition asked participants to transcribe out-of-distribution Bengali speech—including regional dialects, varied microphones and long-form recordings such as sermons—from crowdsourced training audio, scored by Word Error Rate including punctuation. The winning solution by Erdene-Ochir Tuguldur (Tugstugi) adapts OpenAI Whisper-Medium by splicing in a custom 12,000-token Bengali BPE vocabulary, applies telephony resampling (16 kHz → 8 kHz → 16 kHz) and spectrogram dithering across multi-source and pseudo-labelled YouTube audio, and restores Bengali punctuation with an auxiliary token-classification head."
+winningIdea: "Whisper's default multilingual tokenizer fragments Bengali script into byte-level sequences that are slow to decode and prone to repetition. Training a custom 12,000-token Bengali BPE vocabulary and splicing it into Whisper-Medium (replacing tokens past index 10,000) accelerates decoding and lowers WER substantially, while cyclic 16k → 8k → 16k resampling and pseudo-labelled YouTube speech bridge the acoustic shift to out-of-distribution test domains."
+solutions:
+  - rank: 1
+    team: Tugstugi
+    members: [{ name: "Erdene-Ochir Tuguldur", handle: "tugstugi" }]
+    writeup: https://huggingface.co/bengaliAI/tugstugi_bengaliai-asr_whisper-medium
+    code:
+      - { label: "Hugging Face checkpoint (ASR)", url: "https://huggingface.co/bengaliAI/tugstugi_bengaliai-asr_whisper-medium" }
+      - { label: "Hugging Face checkpoint (Regional ASR)", url: "https://huggingface.co/bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium" }
+  - rank: 2
+    team: YellowKing (Wav2Vec 2.0 benchmark)
+    writeup: https://www.kaggle.com/competitions/bengaliai-speech
+    note: "Representative CTC-based Wav2Vec 2.0 Large pipeline fine-tuned on Bengali Common Voice and frequently benchmarked alongside Tugstugi's Whisper-Medium checkpoint in subsequent Bengali dialect ASR studies."
+deployability:
+  score: 5
+  verdict: "The winning Whisper-Medium checkpoint with its custom 12k Bengali tokenizer is published openly on Hugging Face under Bengali.AI and has already served as the backbone for subsequent regional Bengali ASR projects. It runs in real time on a single modest GPU and can be quantised with CTranslate2/faster-whisper for CPU deployment."
+  inference: "One Whisper-Medium encoder–decoder pass over 80-bin mel spectrograms; the custom 12k Bengali tokenizer cuts output token count sharply compared with default Whisper, allowing fast decoding within the 9-hour notebook cap."
+  models: "Fine-tuned Whisper-Medium (~769M parameters) with a spliced 12,000-token Bengali BPE vocabulary, plus an auxiliary RNN punctuation restoration head."
+  training: "Fine-tuned across crowdsourced competition audio, public Bengali speech corpora (OpenSLR, MadASR, Shrutilipi, Kathbath), Google TTS synthetic audio and pseudo-labelled YouTube recordings."
+  externalData: "OpenSLR, MadASR, Shrutilipi, Kathbath, synthetic TTS speech and pseudo-labelled public YouTube Bengali audio."
+  licences:
+    code: "Whisper architecture under MIT licence; checkpoints published on Hugging Face under Bengali.AI."
+    data: "Competition dataset (Mozilla Common Voice Bengali + OOD test) and public open speech corpora; verify individual corpus licences for commercial use."
+    weights: "Publicly released on Hugging Face (bengaliAI/tugstugi_bengaliai-asr_whisper-medium)."
+  risks:
+    - "Sequence-to-sequence ASR models such as Whisper can hallucinate fluent phrases during long silences or background music; voice activity detection (VAD) is required in production."
+    - "Bengali has wide regional dialect diversity (Sylheti, Chittagonian, Noakhali); accuracy on dialects under-represented in training requires local evaluation."
+    - "Competition WER included punctuation marks; downstream pipelines that strip punctuation may not need the auxiliary punctuation model."
+related:
+  - asl-fingerspelling
+  - birdclef-2024
+  - eedi-mining-misconceptions-in-mathematics
+papers:
+  - { label: "Radford A. et al. (2023). Robust speech recognition via large-scale weak supervision (Whisper). ICML.", url: "https://arxiv.org/abs/2212.04356" }
+  - { label: "Baevski A. et al. (2020). wav2vec 2.0: A framework for self-supervised learning of speech representations. NeurIPS.", url: "https://arxiv.org/abs/2006.11477" }
+dataLinks:
+  - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/bengaliai-speech/data" }
+  - { label: "Released Whisper-Medium model (Hugging Face)", url: "https://huggingface.co/bengaliAI/tugstugi_bengaliai-asr_whisper-medium" }
+priority: 6
+updated: "2026-12-09"
+---
+
+## Background
+
+Bengali is spoken by more than 230 million people worldwide, yet open-source automatic speech recognition (ASR) has historically lagged far behind high-resource languages. Models trained on clean, read speech—such as crowdsourced sentences read from Wikipedia—degrade sharply when deployed on real-world recordings containing regional dialects, background noise, telephone codecs and spontaneous speaking styles.
+
+**Bengali.AI** organised the Bengali.AI Speech Recognition competition to address this out-of-distribution (OOD) generalisation gap. Competitors trained on over a thousand hours of crowdsourced read speech and were evaluated on an unpublished test set spanning diverse real-world Bengali acoustic environments, including regional dialects and long-form recordings such as religious sermons.
+
+## Data
+
+The competition training set was built from crowdsourced Bengali read speech (including Mozilla Common Voice Bengali), paired with UTF-8 Bengali transcripts. Because the hidden test set deliberately introduced **domain shift**—different microphones, speaking rates, regional accents and unscripted vocabulary—competitors were permitted to incorporate external public speech corpora and self-collected audio.
+
+The winning pipeline combined the competition training data with public corpora (**OpenSLR**, **MadASR**, **Shrutilipi**, **Kathbath**), synthetic audio generated via Google Text-to-Speech, and large volumes of **pseudo-labelled YouTube Bengali speech** covering natural conversational and broadcast domains.
+
+## Evaluation metric
+
+Submissions were evaluated by **Word Error Rate (WER)**, computed over space-separated words (including Bengali punctuation such as the sentence-ending danda `।`). For a reference transcript of $N$ words and a predicted transcript requiring $S$ word substitutions, $D$ deletions and $I$ insertions to match the reference,
+
+$$
+\mathrm{WER} = \frac{S + D + I}{N} .
+$$
+
+Across the full test set, $S$, $D$, $I$ and $N$ are summed globally before dividing, so longer utterances carry proportionally greater weight. Unlike character-level Levenshtein accuracy in ASL fingerspelling, a single misplaced punctuation mark attached to a word—or a single wrong Bengali conjunct character—turns an entire word into a substitution error.
+
+<Foundation id="sequence-decoding" />
+
+<Deep title="Why subword tokenisation determines both speed and WER in Whisper" kind="math">
+
+In UTF-8, each Bengali Unicode character occupies **3 bytes**, whereas ASCII Latin characters occupy 1 byte. OpenAI Whisper uses a byte-level BPE tokenizer trained predominantly on English and high-resource web text. Because few Bengali multi-character subwords exist in its vocabulary, a single Bengali word of 6 characters can fragment into **10 to 18 byte tokens**.
+
+Let an utterance contain $W = 20$ Bengali words. Under the default tokenizer (roughly 12 tokens/word), an autoregressive transformer decoder must execute $T_0 \approx 240$ sequential forward steps. Because self-attention key–value cache reads and decoder cost scale linearly to quadratically with $T$, and exposure bias compounds with sequence length, long byte sequences both slow inference and increase hallucination or truncation errors.
+
+Training a dedicated 12,000-token Bengali BPE vocabulary compresses each word to roughly **1.5–2.0 tokens**, cutting sequence length to $T_1 \approx 35$–$40$ tokens—a **6× reduction in decoding steps**—and aligning token boundaries with Bengali morphemes rather than arbitrary UTF-8 byte splits.
+</Deep>
+
+## Winning solution
+
+Solo competitor **Erdene-Ochir Tuguldur (`tugstugi`)** won first place by adapting **OpenAI Whisper-Medium** (an encoder–decoder transformer over 80-channel log-mel spectrograms) rather than the CTC-based Wav2Vec 2.0 architectures used by most other teams.
+
+<Pipeline steps={[
+  {tag: "Data", title: "Multi-source + YouTube PL", detail: "OpenSLR, MadASR, Shrutilipi, Kathbath, TTS and pseudo-labelled YouTube audio"},
+  {tag: "Augment", title: "OOD acoustic simulation", detail: "16 kHz → 8 kHz → 16 kHz cyclic resampling and spectrogram dithering"},
+  {tag: "Tokenise", title: "Custom 12k Bengali BPE", detail: "spliced into Whisper-Medium past token index 10,000"},
+  {tag: "Decode", title: "Whisper-Medium seq2seq", detail: "encoder–decoder transformer over mel spectrograms"},
+  {tag: "Punctuate", title: "Auxiliary punctuation head", detail: "sequence tagger restores Bengali danda (।), commas, ? and !"}
+]} caption="Tugstugi's 1st-place Whisper-Medium pipeline for out-of-distribution Bengali ASR." />
+
+<Diagram
+  id="bengali-whisper-bpe"
+  caption="Tugstugi's 1st-place Bengali.AI Speech Recognition pipeline: cyclic 16 kHz → 8 kHz → 16 kHz resampling and spectrogram dithering simulate degraded OOD audio, a spliced 12,000-token Bengali BPE vocabulary replaces Whisper-Medium tokens past index 10,000 to shorten decoding, and an auxiliary RNN head restores Bengali punctuation."
+/>
+
+<Foundation id="spectrograms" />
+
+### Custom 12,000-token Bengali BPE splice
+
+Instead of discarding Whisper's pretrained decoder weights completely or keeping its inefficient byte-level Bengali tokens, Tugstugi trained a **12,000-token Byte-Pair Encoding (BPE) vocabulary** on Bengali text corpora and **spliced it into Whisper-Medium's vocabulary**, replacing unused tokens past index 10,000 while keeping Whisper's control tokens (`<|startoftranscript|>`, language/task tags, timestamp tokens) and core structure intact.
+
+Fine-tuning Whisper-Medium on the expanded multi-source Bengali corpus then trained the newly spliced Bengali token embeddings and output projection while preserving the pretrained acoustic encoder and decoder attention structure.
+
+<Deep title="Splicing a custom language vocabulary into a pretrained Whisper decoder" kind="code">
+
+A Nolad illustration of resizing/splicing token embeddings when replacing unused high-index vocabulary slots with a language-specific BPE vocabulary.
+
+```python
+import torch
+
+def splice_decoder_embeddings(model, new_token_ids, start_idx=10_000):
+    """Initialise spliced vocabulary rows from the mean of existing embeddings."""
+    emb = model.model.decoder.embed_tokens.weight.data
+    proj = model.proj_out.weight.data  # tied in Whisper
+    mean_vec = emb[:start_idx].mean(dim=0)
+    std_vec = emb[:start_idx].std(dim=0)
+    n_new = len(new_token_ids)
+    with torch.no_grad():
+        noise = torch.randn((n_new, emb.shape[1]), device=emb.device) * (0.02 * std_vec)
+        emb[start_idx : start_idx + n_new] = mean_vec + noise
+        proj[start_idx : start_idx + n_new] = emb[start_idx : start_idx + n_new]
+```
+</Deep>
+
+### Out-of-distribution audio augmentation
+
+Crowdsourced read speech recorded on modern phones has clean bandwidth up to 8 kHz (16 kHz sampling rate), whereas OOD field audio and archived sermons often exhibit narrowband compression, microphone distortion and background hiss. Two targeted augmentations closed that gap:
+
+1. **Cyclic telephony resampling ($16\,\mathrm{kHz} \to 8\,\mathrm{kHz} \to 16\,\mathrm{kHz}$):** downsampling removes spectral energy above the 4 kHz Nyquist frequency and introduces anti-aliasing artefacts, mimicking telephone and low-bitrate broadcast recordings while keeping the 16 kHz tensor shape expected by Whisper's mel front-end.
+2. **Spectrogram dithering:** adding low-amplitude noise to the acoustic representation smooths low-energy silence regions and reduces overfitting to specific recording environments.
+
+### Auxiliary punctuation restoration
+
+Because the competition WER metric evaluated punctuation alongside words, and several external ASR corpora omit punctuation, an **auxiliary token-classification model** (recurrent sequence head over decoded text) restored Bengali punctuation marks—including the danda (`।`), comma (`,`), question mark (`?`) and exclamation mark (`!`)—as a post-processing stage.
+
+<Foundation id="pseudo-labelling" />
+
+## Other top solutions
+
+Most other high-ranking teams relied on **CTC-based encoders** such as **Wav2Vec 2.0 Large** or **IndicWav2Vec** (exemplified by the widely benchmarked `YellowKing` Wav2Vec 2.0 pipeline) paired with external $n$-gram KenLM beam-search language models. CTC models decode in a single non-autoregressive pass and cannot hallucinate loops, but lack Whisper's strong implicit language model and multi-condition acoustic pre-training. Subsequent open-source Bengali dialect projects (such as the *Shobdotori* regional ASR efforts) directly reused Tugstugi's released Hugging Face checkpoints and filtered public audio using his predictions ($\mathrm{WER} < 15$) as pseudo-labels.
+
+## Comparison with other competitions
+
+- **Google ASL Fingerspelling** is the other transcription competition in this catalogue; both winners found that an **autoregressive transformer decoder** outperformed CTC under sequence-edit metrics, provided decoding speed was controlled (RoPE + KV caching in ASL; a spliced 12k Bengali BPE tokenizer in Bengali.AI).
+- **BirdCLEF 2024** also operated on audio spectrograms under domain shift (focal recordings versus passive soundscapes) and relied heavily on pseudo-labelling out-of-domain audio.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | 9-hour offline Kaggle GPU notebook; Whisper-Medium with spliced 12k BPE runs well inside the limit. |
+| Production Bengali ASR | Download `bengaliAI/tugstugi_bengaliai-asr_whisper-medium` from Hugging Face; export to INT8 CTranslate2 (`faster-whisper`) for real-time CPU or edge-GPU transcription. |
+| Long-form audio | Wrap inference with Voice Activity Detection (Silero VAD) to chunk recordings and prevent Whisper silence hallucinations. |
+
+<Callout kind="deploy" title="Reduced configuration">
+The winning checkpoint is already publicly released on Hugging Face (`bengaliAI/tugstugi_bengaliai-asr_whisper-medium`). Wrapping it with Silero VAD and INT8 CTranslate2 quantisation yields a ready-to-deploy Bengali ASR service; add the punctuation model only when punctuated prose is required.
+</Callout>

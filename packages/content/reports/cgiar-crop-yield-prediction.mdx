@@ -1,0 +1,194 @@
+---
+slug: cgiar-crop-yield-prediction
+title: "CGIAR Crop Yield Prediction Challenge (2021)"
+shortTitle: CGIAR Crop Yield Prediction
+kaggleSlug: cgiar-crop-yield-prediction-challenge
+kaggleUrl: https://zindi.world/competitions/cgiar-crop-yield-prediction-challenge
+platform: Zindi
+year: 2021
+dates: { start: "2020-10-21", end: "2021-02-07" }
+host: CGIAR Platform for Big Data in Agriculture, Radiant Earth Foundation and Zindi
+domain: ecology-environment
+dataTypes: [time-series, tabular]
+taskTypes: [regression]
+field: Smallholder agriculture and food security
+modality: [Sentinel-2 multispectral satellite time series and seasonal climate variables]
+tasks: [field-level maize yield regression]
+techniques:
+  - remote-sensing-fusion
+  - tabular-learning
+  - gradient-boosting
+  - label-denoising
+  - ensembling
+  - grouped-cv
+metric:
+  name: Root Mean Squared Error (RMSE)
+  summary: "RMSE (in tonnes per acre) between predicted and ground-measured smallholder maize crop-cut yields across East African test plots."
+constraints: { runtime: "Predictions submitted as a file on Zindi", hardware: "Participants' own hardware", internet: true }
+summary: "Hosted on Zindi by CGIAR and the Radiant Earth Foundation, the competition asked participants to estimate field-level smallholder maize yields (tonnes per acre) in East Africa (Kenya and Uganda) from Sentinel-2 satellite time series and climate records. Team a_MAIZE_ing (Azer Ksouri, Darius Moruri and Nikhil Kumar Mishra) placed first out of over 600 competitors (~1.64 private RMSE) by extracting domain vegetation indices (NDVI, GNDVI, WDRVI, NDRE) across the March–October growing season with Yeo–Johnson normalisation, filtering noisy field-quality labels, and training 5-fold LightGBM and XGBoost ensembles."
+winningIdea: "On small, irregular smallholder plots with noisy ground crop-cut surveys, distilling raw Sentinel-2 multispectral time series into physiologically meaningful vegetation indices (NDVI, GNDVI, WDRVI, NDRE) summarised over the March–October East African growing season, filtering noisy field-quality categories and modelling with LightGBM and XGBoost outperformed heavy end-to-end vision architectures."
+solutions:
+  - rank: 1
+    team: a_MAIZE_ing
+    members:
+      - { name: "Azer Ksouri", handle: "ASSAZZIN" }
+      - { name: "Darius Moruri", handle: "Brainiac" }
+      - { name: "Nikhil Kumar Mishra", handle: "devnikhilmishra" }
+    writeup: https://zindi.world/competitions/cgiar-crop-yield-prediction-challenge
+    code:
+      - { label: "Zindi competition & solution community", url: "https://zindi.world/competitions/cgiar-crop-yield-prediction-challenge" }
+deployability:
+  score: 5
+  verdict: "Extracting vegetation indices from free Sentinel-2 imagery and scoring a 5-fold LightGBM/XGBoost ensemble runs in seconds on any laptop CPU with no GPU required, making it directly usable by ministries of agriculture, NGOs and regional food-security analysts across East Africa."
+  inference: "CPU-only tabular inference over vegetation-index summaries and climate features; thousands of smallholder plots scored in under a second."
+  models: "5-fold LightGBM and XGBoost regressors over seasonal vegetation-index and climate statistics."
+  training: "Trains in minutes on a standard CPU laptop."
+  externalData: "Multi-year regional precipitation and temperature records aligned to the growing season."
+  licences:
+    code: "Standard open-source stack (LightGBM, XGBoost, scikit-learn)."
+    data: "Radiant MLHub / CGIAR East African smallholder maize dataset (see Radiant MLHub terms)."
+    weights: "Retrain directly from Sentinel-2 and climate feature tables."
+  risks:
+    - "Smallholder maize plots in East Africa are frequently under one hectare and intercropped (for example maize with beans), causing 10 m Sentinel-2 pixels to mix multiple crops and field borders."
+    - "Ground-truth crop-cut surveys carry measurement error and varying field-quality ratings; filtering noisy plots during training must be verified not to drop genuine crop-failure extremes."
+    - "Models calibrated on Kenya and Uganda rain-fed seasons require local recalibration before transferring to irrigated systems or different agro-ecological zones."
+related:
+  - the-biomassters
+  - birdclef-2024
+  - tensorflow-great-barrier-reef
+papers:
+  - { label: "Gitelson A.A. (2004). Wide Dynamic Range Vegetation Index for remote quantification of biophysical characteristics of vegetation (WDRVI). Journal of Plant Physiology.", url: "https://doi.org/10.1078/0176-1617-01176" }
+  - { label: "Burke M., Lobell D.B. (2017). Satellite-based assessment of yield variation and its determinants in smallholder African systems. PNAS 114(9), 2189–2194.", url: "https://doi.org/10.1073/pnas.1616919114" }
+dataLinks:
+  - { label: "Competition page (Zindi)", url: "https://zindi.world/competitions/cgiar-crop-yield-prediction-challenge" }
+priority: 13
+updated: "2026-12-09"
+---
+
+## Background
+
+Maize is the primary staple food across East Africa, grown overwhelmingly by smallholder farmers on rain-fed plots often smaller than one hectare. Timely, accurate yield estimates help governments plan food-reserve imports, enable NGOs to target drought relief, and allow index-based crop insurance to pay out quickly after poor harvests. Traditional ground **crop-cut surveys**—physically harvesting, drying and weighing maize from sample subplots—are accurate but expensive and slow to scale across millions of farms.
+
+The **CGIAR Platform for Big Data in Agriculture**, the **Radiant Earth Foundation** and **Zindi** (Africa's largest data-science competition platform) hosted the **CGIAR Crop Yield Prediction Challenge** to evaluate whether freely available **Sentinel-2** satellite time series and climate variables can estimate field-level smallholder maize yields accurately across East Africa.
+
+## Data
+
+Each observation corresponds to a georeferenced smallholder maize field in East Africa (spanning sites in Kenya and Uganda) paired with:
+
+- **Sentinel-2 multispectral time-series imagery** acquired across the main East African growing season (**March to October**), covering visible (Blue, Green, Red), Red-Edge and Near-Infrared (NIR) bands at 10–20 m resolution;
+- **Climate variables** capturing seasonal precipitation and temperature across the growing window;
+- **Field metadata and quality indicators** from ground survey protocols, plus the continuous target yield measured in **tonnes per acre** via crop cuts.
+
+Compared with large-scale industrial monoculture farms, East African smallholder plots pose severe remote-sensing challenges: irregular boundaries, frequent intercropping, cloud cover during rainy months, and limited sample counts with survey noise.
+
+## Evaluation metric
+
+Submissions were scored by **Root Mean Squared Error (RMSE)** in tonnes per acre over the hidden test fields:
+
+$$
+\mathrm{RMSE} = \sqrt{\frac{1}{N}\sum_{i=1}^{N}\big(y_i - \hat y_i\big)^2} .
+$$
+
+Because RMSE squares residuals, large errors on anomalous plots or mislabelled survey entries dominate the loss, making data-quality filtering and skewed-feature normalisation especially impactful.
+
+## Winning solution
+
+**Team `a_MAIZE_ing`**—Zindi Grandmasters **Azer Ksouri (`ASSAZZIN`)**, **Darius Moruri (`Brainiac`)** and **Nikhil Kumar Mishra (`devnikhilmishra`)**—finished **1st out of more than 600 competitors**, reaching a private leaderboard RMSE of approximately **1.64** (with closely tracked 5-fold cross-validation scores near 1.59–1.66 across pipeline iterations).
+
+<Pipeline steps={[
+  {tag: "Indices", title: "Spectral vegetation indices", detail: "NDVI, GNDVI, WDRVI, NDRE, EVI & SAVI over March–October Sentinel-2"},
+  {tag: "Aggregate", title: "Seasonal trajectory statistics", detail: "median, max & min across growing-season revisits + climate features"},
+  {tag: "Transform", title: "Yeo–Johnson normalisation", detail: "stabilises skewed spectral & climatic distributions"},
+  {tag: "Filter", title: "Field-quality curation", detail: "filters noisy survey quality categories to match test reliability"},
+  {tag: "Model", title: "5-fold LightGBM & XGBoost", detail: "gradient-boosted trees → ~1.64 private RMSE"}
+]} caption="Team a_MAIZE_ing's 1st-place Zindi solution for smallholder maize yield estimation." />
+
+<Diagram
+  id="cgiar-maize-indices"
+  caption="Team a_MAIZE_ing's 1st-place Zindi CGIAR Crop Yield pipeline: Sentinel-2 multispectral bands over the March–October growing season are converted into chlorophyll- and canopy-sensitive vegetation indices (NDVI, GNDVI, WDRVI, NDRE), normalised with Yeo–Johnson transforms, paired with climate records and field-quality filtering, and modelled by 5-fold LightGBM and XGBoost (~1.64 private RMSE)."
+/>
+
+<Foundation id="gradient-boosting" />
+
+### Domain vegetation indices over raw pixels
+
+With limited plot-level scalar labels rather than dense pixel-level maps, fitting deep convolutional networks directly to raw multi-band imagery easily overfits background trees, roads and cloud artefacts. Team `a_MAIZE_ing` instead distilled the Sentinel-2 bands into established agronomic **vegetation indices** that isolate photosynthetic vigour and canopy density while cancelling illumination variation:
+
+- **NDVI** (Normalised Difference Vegetation Index): $(\mathrm{NIR} - \mathrm{Red}) / (\mathrm{NIR} + \mathrm{Red})$, standard canopy greenness indicator;
+- **GNDVI** (Green NDVI): $(\mathrm{NIR} - \mathrm{Green}) / (\mathrm{NIR} + \mathrm{Green})$, more sensitive to chlorophyll concentration at mid-to-late growth stages;
+- **WDRVI** (Wide Dynamic Range Vegetation Index; Gitelson, 2004): $(\alpha\,\mathrm{NIR} - \mathrm{Red}) / (\alpha\,\mathrm{NIR} + \mathrm{Red})$ with $\alpha \in (0.1, 0.2)$, which prevents the saturation that standard NDVI suffers once leaf area index exceeds 3;
+- **NDRE** (Normalised Difference Red-Edge): $(\mathrm{NIR} - \mathrm{RedEdge}) / (\mathrm{NIR} + \mathrm{RedEdge})$, probing deeper into dense canopies;
+- **EVI** and **SAVI**: enhanced and soil-adjusted indices reducing bare-soil brightness effects early in the season.
+
+<Deep title="Why WDRVI overcomes NDVI saturation in dense maize canopies" kind="math">
+
+In healthy mid-season maize, chlorophyll absorbs almost all incident red light ($\mathrm{Red} \approx 0.03$) while leaf mesophyll strongly reflects near-infrared light ($\mathrm{NIR} \approx 0.50$). Compare standard NDVI against WDRVI ($\alpha = 0.2$) when canopy vigour rises from $\mathrm{NIR} = 0.45$ to $\mathrm{NIR} = 0.60$ at fixed $\mathrm{Red} = 0.03$:
+
+- **NDVI:**
+  $$
+  \mathrm{NDVI}(0.45) = \frac{0.42}{0.48} = 0.875,
+  \qquad
+  \mathrm{NDVI}(0.60) = \frac{0.57}{0.63} = 0.905
+  \quad (\Delta = +0.030) .
+  $$
+- **WDRVI ($\alpha = 0.2$):**
+  $$
+  \mathrm{WDRVI}(0.45) = \frac{0.09 - 0.03}{0.09 + 0.03} = 0.500,
+  \qquad
+  \mathrm{WDRVI}(0.60) = \frac{0.12 - 0.03}{0.12 + 0.03} = 0.600
+  \quad (\Delta = +0.100) .
+  $$
+
+Because $\alpha\,\mathrm{NIR}$ and $\mathrm{Red}$ have comparable magnitudes, WDRVI stretches the dynamic range across high-yielding canopies by more than three times compared with NDVI, giving gradient-boosted trees cleaner split thresholds between medium and high maize yields.
+</Deep>
+
+### Temporal summaries, climate alignment and field-quality filtering
+
+Across the **March–October** growing season, the team computed robust summary statistics (**median, maximum and minimum**) of each vegetation index—capturing peak canopy biomass (maximum), persistent vigour unaffected by single cloudy acquisitions (median) and early-season/post-harvest baseline (minimum)—alongside multi-year precipitation and temperature features.
+
+Two further steps improved out-of-sample RMSE cleanly:
+
+1. **Yeo–Johnson power transformations** normalised skewed distributions across spectral and climatic variables.
+2. **Field-quality filtering** removed training plots flagged with low survey-quality types whose noisy crop-cut measurements degraded generalisation to the test set, mirroring the label-denoising lesson seen in noisy clinical datasets such as PANDA.
+
+Combining 5-fold **LightGBM** and **XGBoost** models produced the winning ~1.64 private RMSE.
+
+<Deep title="Sentinel-2 vegetation index feature extraction" kind="code">
+
+A Nolad illustration of computing seasonal NDVI, GNDVI, WDRVI and NDRE summaries from Sentinel-2 surface-reflectance bands.
+
+```python
+import numpy as np
+
+def seasonal_veg_features(b3_green, b4_red, b5_rededge, b8_nir, eps=1e-6):
+    """Inputs: 1D arrays across growing-season satellite revisits (March–October)."""
+    ndvi  = (b8_nir - b4_red) / (b8_nir + b4_red + eps)
+    gndvi = (b8_nir - b3_green) / (b8_nir + b3_green + eps)
+    wdrvi = (0.2 * b8_nir - b4_red) / (0.2 * b8_nir + b4_red + eps)
+    ndre  = (b8_nir - b5_rededge) / (b8_nir + b5_rededge + eps)
+
+    feats = {}
+    for name, arr in [("ndvi", ndvi), ("gndvi", gndvi), ("wdrvi", wdrvi), ("ndre", ndre)]:
+        feats[f"{name}_median"] = float(np.nanmedian(arr))
+        feats[f"{name}_max"]    = float(np.nanmax(arr))
+        feats[f"{name}_min"]    = float(np.nanmin(arr))
+    return feats
+```
+</Deep>
+
+## Comparison with other competitions
+
+- **The BioMassters (DrivenData)** also predicts terrestrial biomass from Sentinel-2 time series, but with dense 10 m airborne LiDAR raster labels across 13,000+ large patches—where a deep temporal-attention U-Net excelled. In CGIAR Crop Yield, sparse plot-level scalar crop cuts favoured **agronomic vegetation indices plus LightGBM/XGBoost**.
+- **PANDA Prostate Cancer Grading** similarly benefited from filtering noisy training labels that did not match the quality standard of the evaluation panel.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | Standard CPU laptop; minutes to extract vegetation indices and train 5-fold LightGBM + XGBoost. |
+| Regional food-security office | Pull free Sentinel-2 L2A bands and ERA5/CHIRPS rainfall via cloud APIs (Google Earth Engine or Planetary Computer) and score districts in seconds on CPU. |
+| Crop insurance / agronomy | Validate across new agro-ecological zones and extreme drought/flood years, where historical yield–NDVI curves can break down. |
+
+<Callout kind="deploy" title="Reduced configuration">
+Seasonal median/max/min summaries of NDVI, GNDVI, WDRVI and NDRE over March–October Sentinel-2 revisits paired with seasonal rainfall and temperature in a 5-fold LightGBM regressor form an ultra-lightweight, CPU-only yield estimator ready for national agricultural monitoring pipelines.
+</Callout>

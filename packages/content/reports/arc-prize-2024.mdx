@@ -1,0 +1,201 @@
+---
+slug: arc-prize-2024
+title: "ARC Prize 2024"
+shortTitle: ARC Prize 2024
+kaggleSlug: arc-prize-2024
+kaggleUrl: https://www.kaggle.com/competitions/arc-prize-2024
+platform: Kaggle
+year: 2024
+dates: { start: "2024-06-11", end: "2024-11-10" }
+host: ARC Prize Foundation (François Chollet and Mike Knoop)
+domain: mathematics-reasoning
+dataTypes: [images, text]
+taskTypes: [generation]
+field: Abstract visual and programmatic reasoning
+modality: [2D coloured integer grids (1×1 to 30×30)]
+tasks: [few-shot grid transformation synthesis]
+techniques:
+  - large-language-models
+  - llm-fine-tuning
+  - test-time-training
+  - domain-augmentation
+  - synthetic-data-generation
+  - tta
+metric:
+  name: Exact-match accuracy (pass@2)
+  summary: "Percentage of 100 hidden ARC-AGI evaluation tasks solved exactly on every grid cell within two submitted attempts per test input."
+constraints: { runtime: "12 h offline Kaggle GPU notebook for 100 hidden tasks", hardware: "Kaggle GPU notebook (4× L4 or 2× T4)", internet: false }
+summary: "The competition asked participants to solve 100 unpublished abstract visual-reasoning puzzles from François Chollet's ARC-AGI benchmark, where each task supplies 2 to 5 input–output 2D grid demonstrations and allows two exact-match attempts per test grid within 12 offline GPU hours. The winning team, the ARChitects (Daniel Franzen, Jan Disselhoff and David Hartmann), fine-tuned Mistral-NeMo-Minitron-8B with per-task LoRA test-time training over dihedral and colour symmetries, explored candidate grids with probability-threshold depth-first search, and ranked outputs by product-of-experts scoring across perspectives. They scored 53.5% on the private test set."
+winningIdea: "Serialise 2D integer grids as compact token strings and adapt an 8-billion-parameter language model to each individual puzzle at test time via LoRA fine-tuning on dihedral and colour-permuted copies of its demonstrations. Replace greedy decoding with depth-first search above a token-probability threshold, then score every candidate across multiple inverted symmetries as a Product of Experts."
+solutions:
+  - rank: 1
+    team: the ARChitects
+    members:
+      - { name: "Daniel Franzen" }
+      - { name: "Jan Disselhoff" }
+      - { name: "David Hartmann" }
+    writeup: https://github.com/da-fr/arc-prize-2024
+    code:
+      - { label: "Training code, notebooks & paper PDF", url: "https://github.com/da-fr/arc-prize-2024" }
+deployability:
+  score: 4
+  verdict: "The entire winning pipeline—including Unsloth LoRA test-time training, DFS decoding and Product-of-Experts scoring on an 8B model—runs offline on commodity Kaggle GPUs within 12 hours for 100 tasks, and both the code and paper are open-source. Generalising beyond grid puzzles requires defining domain-specific symmetry groups."
+  inference: "Offline 12-hour budget for 100 tasks (~7 minutes per puzzle including per-task LoRA test-time training and multi-perspective DFS scoring)."
+  models: "Mistral-NeMo-Minitron-8B fine-tuned with Unsloth LoRA adapters (per-task test-time training)."
+  training: "Initial pre-training on public ARC tasks plus synthetic ARC-like grids; per-task LoRA adaptation runs on the fly at test time."
+  externalData: "Public ARC-AGI training/evaluation corpora and synthetic ARC grid generators (such as RE-ARC)."
+  licences:
+    code: "Public GitHub repository (da-fr/arc-prize-2024; check licence file)."
+    data: "ARC-AGI public datasets under Apache 2.0."
+    weights: "Mistral-NeMo-Minitron-8B base model weights (check NVIDIA Open Model Licence)."
+  risks:
+    - "Test-time training scales compute linearly with the number of test tasks; latency of minutes per query suits batch problem solving rather than interactive UI."
+    - "Grid-specific symmetries (8 dihedral transformations and 10-colour permutations) are exact on ARC; applying the method to other reasoning domains requires identifying valid invariances."
+    - "53.5% accuracy remains well below the 85% grand-prize threshold and human performance on novel compositional rules."
+related:
+  - ai-mathematical-olympiad-progress-prize-2
+  - eedi-mining-misconceptions-in-mathematics
+  - leash-BELKA
+papers:
+  - { label: "Franzen D., Disselhoff J., Hartmann D. (2024). The LLM ARChitect: Solving ARC-AGI Is a Matter of Perspective (Product of Experts with LLMs).", url: "https://github.com/da-fr/arc-prize-2024" }
+  - { label: "Chollet F. (2019). On the Measure of Intelligence (ARC-AGI).", url: "https://arxiv.org/abs/1911.01547" }
+  - { label: "Akyürek E. et al. (2024). The Surprising Effectiveness of Test-Time Training for Abstract Reasoning.", url: "https://arxiv.org/abs/2411.07279" }
+dataLinks:
+  - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/arc-prize-2024/data" }
+  - { label: "ARC-AGI repository (GitHub)", url: "https://github.com/fchollet/ARC-AGI" }
+priority: 9
+updated: "2026-12-09"
+---
+
+## Background
+
+The **Abstraction and Reasoning Corpus (ARC-AGI)** was proposed by François Chollet (2019) as a benchmark for fluid intelligence: the ability to acquire a new rule from a handful of examples rather than recalling memorised knowledge. Each puzzle consists of 2 to 5 demonstration pairs of 2D grids (height and width from $1\times 1$ up to $30\times 30$, with each cell coloured by an integer in $\{0, \dots, 9\}$), followed by one or more test input grids. Rules rely only on core priors—objectness, counting, symmetry, topology, gravity, occlusion—without language or external facts.
+
+Prior to 2024, frontier LLMs prompting directly on ARC-AGI scored poorly on the private evaluation set despite massive pre-training. **ARC Prize 2024** offered a prize pool to advance open-weight solutions running offline on Kaggle GPUs within 12 hours, requiring an 85% score for the grand prize and awarding leaderboard prizes for the highest verified open solutions.
+
+## Data
+
+The public corpus contains 400 training tasks and 400 harder evaluation tasks. The hidden private test set consists of **100 unpublished tasks** designed to prevent memorisation. Because each task provides only 2 to 5 input–output demonstrations, standard supervised fine-tuning on the 400 training tasks alone yields tiny sample size; competitors therefore relied heavily on **exact geometric and colour symmetries** and synthetic task generators (such as Michael Hodel's RE-ARC) during base fine-tuning.
+
+## Evaluation metric
+
+For each test input grid, a submission may output **two candidate grids**. A test input is scored 1 if either candidate matches the true output grid on **every single cell** (including exact height and width), and 0 otherwise; if a task has multiple test inputs, the task score is the fraction of its test inputs solved. The overall score is the mean over the 100 private tasks.
+
+Because a single wrong cell anywhere in a $20\times 20 = 400$-cell grid turns a near-perfect prediction into a score of 0, ranking the **top-2 exact candidates** reliably matters as much as generating them.
+
+## Winning solution
+
+Team **the ARChitects** (Daniel Franzen, Jan Disselhoff and David Hartmann) won first place on the private leaderboard with **53.5%** accuracy—surpassing the previous state of the art by a wide margin—and released their full training code, Kaggle notebooks and technical paper (*The LLM ARChitect: Solving ARC-AGI Is a Matter of Perspective*).
+
+<Pipeline steps={[
+  {tag: "Format", title: "2D grids as token strings", detail: "compact single-digit cell encoding with explicit row delimiters"},
+  {tag: "Base", title: "Pre-train 8B LLM on ARC", detail: "Mistral-NeMo-Minitron-8B fine-tuned on augmented & synthetic ARC tasks"},
+  {tag: "TTT", title: "Per-task LoRA adaptation", detail: "Unsloth LoRA updates on dihedral + colour-permuted task demonstrations"},
+  {tag: "Search", title: "Probability-threshold DFS", detail: "explores all completions above probability cutoff without beam duplicates"},
+  {tag: "Rank", title: "Product-of-Experts consensus", detail: "scores candidates across inverted symmetries to pick top 2"}
+]} caption="The ARChitects' 1st-place ARC Prize 2024 pipeline." />
+
+<Diagram
+  id="arc-architects-ttt"
+  caption="The ARChitects' 1st-place ARC Prize 2024 pipeline: dihedral and colour-permutation symmetries expand each task's demonstrations for per-task LoRA test-time training of Mistral-NeMo-Minitron-8B, followed by probability-threshold depth-first search and Product-of-Experts consensus ranking across inverted perspectives (53.5% private accuracy)."
+/>
+
+<Foundation id="test-time-training" />
+
+### Base model and grid serialisation
+
+The team chose a compact **8-billion-parameter** open model (**Mistral-NeMo-Minitron-8B**), small enough to run fast per-task gradient updates and multi-perspective decoding inside the 12-hour Kaggle GPU limit using **Unsloth** for memory-efficient LoRA fine-tuning.
+
+Each 2D grid is serialised row by row as single-token digits (`0`–`9`) separated by newline tokens, with a minimal prompt structure and careful attention to **only computing loss on output grids** (or structured leave-one-out demonstration outputs) so model capacity is spent on grid transformations rather than copying input prompts.
+
+### Exact symmetry group and Test-Time Training (TTT)
+
+Most ARC rules are invariant—or equivariant—under the **dihedral group $D_4$** (8 combinations of $90^\circ$ rotations and reflections) and **bijections of the non-background colours** (up to $9! = 362{,}880$ permutations, or $10!$ including background `0`).
+
+Before predicting the test output of puzzle $\mathcal{T}$:
+
+1. The team generates dozens of symmetry-transformed copies $g(\mathcal{T})$ of the puzzle's demonstration pairs (and shuffles demonstration order).
+2. A fresh **LoRA adapter** is trained for a fixed number of gradient steps directly on these augmented demonstrations (leaving out each demonstration in turn as the prediction target, or training over all augmented output grids).
+3. After generating and scoring candidates for puzzle $\mathcal{T}$, the LoRA weights are discarded so puzzles never contaminate each other.
+
+<Deep title="Why depth-first search beats greedy and beam decoding on exact-match grids" kind="math">
+
+In autoregressive grid generation, the model assigns a factorised probability to a complete candidate grid $y = (y_1, \dots, y_L)$:
+
+$$
+p(y \mid x) = \prod_{t=1}^{L} p(y_t \mid x, y_{<t}) .
+$$
+
+Greedy decoding selects $\arg\max_{y_t} p(y_t \mid x, y_{<t})$ at every step, producing only one grid even when two plausible interpretations of a rule have probabilities $0.45$ and $0.40$ at the first ambiguous cell. Standard temperature sampling wastes compute regenerating the same high-probability grid repeatedly.
+
+The ARChitects instead used **probability-threshold depth-first search (DFS)**: given a cumulative log-probability threshold $\log \tau$, the search recursively expands every next token $y_t$ for which the running prefix probability remains above $\tau$:
+
+$$
+\sum_{s=1}^{t} \log p(y_s \mid x, y_{<s}) \ge \log \tau .
+$$
+
+Because prefix log-probabilities are monotonically non-increasing ($\log p \le 0$), any prefix that drops below $\log \tau$ can be pruned immediately with **zero loss of exactness**: DFS is guaranteed to enumerate **every unique candidate grid** whose total probability exceeds $\tau$, with no duplicate rollouts and exact likelihood values ready for Product-of-Experts ranking.
+</Deep>
+
+### Product-of-Experts scoring across perspectives
+
+A candidate grid $\hat y$ found under one orientation $g_1$ is mapped back to the original puzzle orientation via $g_1^{-1}(\hat y)$, then transformed into a set of distinct test perspectives $g \in \mathcal{G}'$ (rotations, flips and colour permutations). The adapted model computes the exact teacher-forced log-likelihood $\log p\big(g(\hat y) \mid g(\mathcal{T}),\, g(x^*)\big)$ in a single forward pass per perspective, and sums (or averages) log-probabilities across perspectives:
+
+$$
+\log S(\hat y) = \sum_{g \in \mathcal{G}'} \log p_{W_0 + \Delta W}\!\big(g(\hat y) \mid g(\mathcal{T}),\, g(x^*)\big) .
+$$
+
+Equivalently, the consensus score multiplies the probabilities assigned by each symmetry view—a **Product of Experts**. The two candidates with the highest consensus scores are submitted for pass@2 grading.
+
+<Deep title="DFS token-probability search illustration" kind="code">
+
+A Nolad illustration of exact probability-threshold depth-first search over an autoregressive language model.
+
+```python
+import math
+import torch
+
+@torch.no_grad()
+def dfs_candidates(model, prompt_ids, eos_id, log_threshold=-2.5, max_len=950):
+    """Return every unique completion with total log-probability >= log_threshold."""
+    results = []
+
+    def recurse(seq, cum_logp):
+        if len(seq) - len(prompt_ids) >= max_len:
+            return
+        logits = model(torch.tensor([seq], device=model.device)).logits[0, -1]
+        log_probs = torch.log_softmax(logits, dim=-1)
+        valid = torch.nonzero(log_probs + cum_logp >= log_threshold, as_tuple=False).flatten()
+        # Explore highest-probability branches first
+        order = torch.argsort(log_probs[valid], descending=True)
+        for tok in valid[order].tolist():
+            next_lp = cum_logp + float(log_probs[tok])
+            if tok == eos_id:
+                results.append((seq[len(prompt_ids):], next_lp))
+            else:
+                recurse(seq + [tok], next_lp)
+
+    recurse(list(prompt_ids), 0.0)
+    return sorted(results, key=lambda item: item[1], reverse=True)
+```
+</Deep>
+
+## Other top solutions
+
+Test-time training emerged as the defining paradigm of ARC Prize 2024: companion research (Akyürek et al., 2024) independently confirmed that per-task TTT with LoRA and augmentation voting multiplied the ARC-AGI accuracy of 8B models several-fold compared with frozen in-context learning, while other top teams paired neural TTT with discrete program-synthesis search over domain-specific languages (DSLs).
+
+## Comparison with other competitions
+
+- **AI Mathematical Olympiad Progress Prize 2** scaled inference compute on a frozen 14B model via parallel sampling, Python tool execution and majority voting. **ARC Prize 2024** spent its inference budget on **per-task weight updates (LoRA TTT)** plus exact DFS probability search on an 8B model, demonstrating that updating weights at test time beats frozen prompting when rules must be induced from 2–5 examples.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | 12 hours on Kaggle GPUs for 100 tasks using Unsloth LoRA + Mistral-NeMo-Minitron-8B. |
+| Research lab | Reproducible on a single 24–48 GB GPU via the open-source `da-fr/arc-prize-2024` repository. |
+| Applied few-shot synthesis | Directly transferable to structured transformation domains (spreadsheet formulas, CAD/layout rules, molecular graph edits) wherever exact data symmetries can be defined. |
+
+<Callout kind="deploy" title="Reduced configuration">
+A single 8B model with Unsloth 4-bit/BF16 LoRA test-time training over dihedral augmentations and DFS threshold search runs on one 24 GB GPU at a few minutes per task. Replace the symmetry group with domain-valid invariances when adapting the pattern outside 2D grids.
+</Callout>

@@ -1,0 +1,60 @@
+---
+id: gaussian-log-likelihood
+title: Heteroskedastic Gaussian log-likelihood
+kind: math
+summary: Scoring a predicted mean and standard deviation by the Gaussian log-likelihood is a strictly proper scoring rule that penalises both bias and overconfidence asymmetrically.
+---
+
+When a measurement has noise that varies from sample to sample, a point estimate $\mu$ alone does not say how trustworthy the prediction is. A **heteroskedastic** model outputs both a mean $\mu(x)$ and a standard deviation $\sigma(x) > 0$, defining a predictive Gaussian distribution $\mathcal{N}\big(\mu(x), \sigma(x)^2\big)$.
+
+### Negative log-likelihood
+
+The Gaussian probability density at an observed value $y \in \mathbb{R}$ is
+
+$$
+p(y \mid \mu, \sigma) = \frac{1}{\sqrt{2\pi}\,\sigma}\exp\!\left(-\frac{(y - \mu)^2}{2\sigma^2}\right).
+$$
+
+Taking the negative natural logarithm gives the **Gaussian negative log-likelihood (NLL)**:
+
+$$
+\ell(\mu, \sigma; y) = \frac{1}{2}\log(2\pi) + \log \sigma + \frac{(y - \mu)^2}{2\sigma^2} .
+$$
+
+The first term is constant. The remaining two terms trade off against each other:
+
+- $\log \sigma$ penalises predicting wide uncertainty bars;
+- $\dfrac{(y - \mu)^2}{2\sigma^2}$ penalises squared errors in units of the predicted variance.
+
+### Population optimum
+
+Suppose $Y \mid x$ has conditional mean $m = \mathbb{E}[Y \mid x]$ and conditional variance $v = \operatorname{Var}(Y \mid x) > 0$. Since $\mathbb{E}[(Y - \mu)^2 \mid x] = v + (m - \mu)^2$, the expected NLL is
+
+$$
+\mathbb{E}\big[\ell(\mu, \sigma; Y) \mid x\big] = \frac{1}{2}\log(2\pi) + \log \sigma + \frac{v + (m - \mu)^2}{2\sigma^2} .
+$$
+
+Differentiating with respect to $\mu$ and $\sigma$ and setting both derivatives to zero:
+
+$$
+\frac{\partial}{\partial \mu} = \frac{\mu - m}{\sigma^2} = 0 \implies \mu^* = m,
+$$
+
+$$
+\frac{\partial}{\partial \sigma} = \frac{1}{\sigma} - \frac{v}{\sigma^3} = 0 \implies \sigma^* = \sqrt{v} .
+$$
+
+The Gaussian log-likelihood is therefore a **proper scoring rule** for the first two moments: it is minimised in expectation when the model reports the true conditional mean and true conditional standard deviation.
+
+### Asymmetry of miscalibration
+
+Write $\sigma = c\sqrt{v}$ for a scaling error $c > 0$ when $\mu = m$. The excess NLL above the optimum $\sigma^* = \sqrt{v}$ is
+
+$$
+\Delta(c) = \log c + \frac{1}{2}\left(\frac{1}{c^2} - 1\right) .
+$$
+
+- **Overconfidence ($c = 0.5$, half the true width):** $\Delta(0.5) = -\ln 2 + \tfrac12(4 - 1) \approx -0.693 + 1.500 = 0.807$ nats. At $c = 0.2$, $\Delta(0.2) \approx 10.39$ nats.
+- **Underconfidence ($c = 2.0$, double the true width):** $\Delta(2.0) = \ln 2 + \tfrac12(0.25 - 1) \approx 0.693 - 0.375 = 0.318$ nats.
+
+Underestimating uncertainty incurs a quadratic $1/(2c^2)$ penalty, whereas overestimating it incurs only a logarithmic $\log c$ penalty. In practice, networks parameterise $\log \sigma$ (or $\operatorname{softplus}$) with a floor $\sigma_{\min} > 0$ so that a single outlier does not dominate the loss.

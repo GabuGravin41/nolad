@@ -1,0 +1,42 @@
+---
+id: tweedie-and-count-losses
+title: Tweedie deviance for zero-inflated targets
+kind: math
+summary: The compound Poisson–Gamma Tweedie distribution models non-negative, right-skewed targets with an exact point mass at zero, such as intermittent retail demand.
+---
+
+Intermittent demand, insurance claims and precipitation share three properties: values are non-negative ($y \ge 0$), a large fraction of observations equal zero, and positive values are right-skewed. Squared error treats an error of 2 units identically whether the expected demand is 0.1 or 50 and permits negative predictions.
+
+The **Tweedie family** is an exponential dispersion family whose variance scales as a power of the mean:
+
+$$
+\operatorname{Var}(Y) = \phi\,\mu^{p},
+$$
+
+where $\mu = \mathbb{E}[Y] > 0$ is the mean, $\phi > 0$ is a dispersion parameter, and $p$ is the variance power. Familiar distributions appear at integer powers: Gaussian ($p = 0$), Poisson ($p = 1$), Gamma ($p = 2$) and inverse Gaussian ($p = 3$).
+
+For $1 < p < 2$, the Tweedie distribution is a **compound Poisson–Gamma** distribution: a Poisson random count $N \sim \mathrm{Poisson}(\lambda)$ of Gamma-distributed positive jumps $X_1, \dots, X_N$, with $Y = \sum_{k=1}^N X_k$ and $Y = 0$ whenever $N = 0$. It therefore places positive probability $e^{-\lambda}$ at exact zero while keeping a continuous, right-skewed positive tail.
+
+### Loss function and gradient
+
+For a model outputting a raw score $z \in \mathbb{R}$ mapped through the log link $\mu = e^z > 0$, the negative log-likelihood up to constants independent of $\mu$ is proportional to the **Tweedie deviance** (for $p \in (1, 2)$):
+
+$$
+\ell_p(y, \mu) = -\,y\,\frac{\mu^{1-p}}{1 - p} + \frac{\mu^{2-p}}{2 - p} .
+$$
+
+Differentiating with respect to $z$ using $d\mu/dz = \mu$:
+
+$$
+\frac{\partial \ell_p}{\partial z} = \mu\left(-\,y\,\mu^{-p} + \mu^{1-p}\right) = -\,y\,\mu^{1-p} + \mu^{2-p} = \mu^{1-p}(\mu - y) .
+$$
+
+Setting the expected gradient to zero gives $\mathbb{E}[\mu - Y \mid x] = 0$, so the population minimiser is the conditional mean $\mu^*(x) = \mathbb{E}[Y \mid x]$ for any $p \in (1, 2)$. Unlike squared error, the factor $\mu^{1-p}$ down-weights errors on high-volume series relative to low-volume series: with $p = 1.1$, the gradient weight is $\mu^{-0.1}$ (close to Poisson); with $p = 1.5$, it is $\mu^{-0.5}$.
+
+The second derivative with respect to $z$, used by gradient-boosted trees to compute Newton leaf steps, is
+
+$$
+\frac{\partial^2 \ell_p}{\partial z^2} = -\,(1 - p)\,y\,\mu^{1-p} + (2 - p)\,\mu^{2-p} > 0
+$$
+
+for every $y \ge 0$, $\mu > 0$ and $p \in (1, 2)$, so the loss is strictly convex in the log-prediction $z$.

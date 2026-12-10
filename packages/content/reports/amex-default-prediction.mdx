@@ -1,0 +1,214 @@
+---
+slug: amex-default-prediction
+title: "American Express Default Prediction (2022)"
+shortTitle: AmEx Default Prediction
+kaggleSlug: amex-default-prediction
+kaggleUrl: https://www.kaggle.com/competitions/amex-default-prediction
+platform: Kaggle
+year: 2022
+dates: { start: "2022-05-25", end: "2022-08-24" }
+host: American Express
+domain: finance-economics
+dataTypes: [tabular, time-series]
+taskTypes: [classification]
+field: Consumer credit risk modelling
+modality: [Sequential monthly credit card statement profiles]
+tasks: [binary default probability classification]
+techniques:
+  - tabular-learning
+  - gradient-boosting
+  - sequence-models
+  - transformers
+  - imbalance-handling
+  - ensembling
+  - grouped-cv
+metric:
+  name: Mean of normalised Gini and 4% default capture rate
+  summary: "M = 0.5 × (G + D), where G = 2 × AUC − 1 and D is the recall of true defaults within the top 4% highest-risk predictions, both computed with 20× weights on negative customers to undo 5% negative downsampling."
+constraints: { runtime: "Predictions submitted as a file for 924,621 test customers", hardware: "Participants' own hardware", internet: true }
+summary: "The competition asked participants to predict whether credit card customers will default within 18 months of their latest statement, using up to 13 anonymised monthly statements per customer with 188 features and 20:1 downsampling of non-default accounts. The winning solution by Jixian Zhang (team Correlation) combines engineered temporal aggregations trained with LightGBM and CatBoost alongside sequence neural networks (GRU and Transformer) operating directly on the 13-month histories, achieving a private score near 0.8097."
+winningIdea: "Credit default risk depends both on a customer's latest balance and on how balances, payments and delinquencies evolve over the preceding year. Combining high-dimensional summary-statistic aggregations in LightGBM (including DART boosting) and CatBoost with sequence neural networks (GRU and Transformer) that read the ordered 13-month statement tensor directly yields strong ensemble diversity under the weighted Gini-plus-top-4%-recall metric."
+solutions:
+  - rank: 1
+    team: Correlation
+    members: [{ name: "Jixian Zhang", handle: "jxzly" }]
+    writeup: https://github.com/jxzly/Kaggle-American-Express-Default-Prediction-1st-solution
+    code:
+      - { label: "1st-place solution repository", url: "https://github.com/jxzly/Kaggle-American-Express-Default-Prediction-1st-solution" }
+deployability:
+  score: 4
+  verdict: "Standard gradient-boosted trees over statement aggregations and compact 13-step sequence models score hundreds of thousands of accounts per minute on modest servers. Production credit underwriting adds regulatory requirements for explainability, adverse-action reason codes and temporal drift monitoring."
+  inference: "LightGBM/CatBoost and 13-step GRU inference over ~1M customers completes in minutes on a single GPU or multi-core CPU."
+  models: "Stacked ensemble of LightGBM (GBDT and DART), CatBoost, and deep sequence models (GRU, 1D CNN and Transformer) across 5-fold cross-validation."
+  training: "Feature engineering over ~5.5M training rows (~11M test rows) benefits from 64+ GB RAM or Parquet/Polars integer compression (popularised by raddar)."
+  externalData: "None; features are anonymised."
+  licences:
+    code: "Public GitHub repository (check repository licence)."
+    data: "American Express competition dataset under Kaggle terms."
+    weights: "Retrain from the published scripts."
+  risks:
+    - "Training labels reflect accounts that defaulted within an 18-month observation window under a specific macroeconomic cycle; recessionary shifts alter default rates and feature relationships."
+    - "Credit scoring in regulated jurisdictions requires interpretable adverse-action notices and disparate-impact audits; opaque stacked ensembles often serve as challenger models or require SHAP-based governance."
+    - "Test customers span a later calendar window than training customers, creating temporal covariate shift."
+related:
+  - optiver-trading-at-the-close
+  - m5-forecasting-accuracy
+  - otto-recommender-system
+papers:
+  - { label: "Ke G. et al. (2017). LightGBM: A highly efficient gradient boosting decision tree. NeurIPS.", url: "https://papers.nips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html" }
+  - { label: "Rashmi K.V., Gilad-Bachrach R. (2015). DART: Dropouts meet multiple additive regression trees. AISTATS.", url: "https://proceedings.mlr.press/v38/korlakaivinayak15.html" }
+dataLinks:
+  - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/amex-default-prediction/data" }
+priority: 15
+updated: "2026-12-09"
+---
+
+## Background
+
+Card issuers evaluate the probability that an active cardholder will fail to pay their balance due within a future horizon (typically 12 to 18 months). Under-predicting default exposes the lender to unrecovered credit losses; over-predicting default restricts credit lines for solvent customers and lowers revenue. Because customer financial distress develops gradually—rising utilisation, shrinking payment-to-balance ratios, missed minimum payments—monthly statement histories carry far more signal than a single snapshot.
+
+American Express released an industrial-scale anonymised dataset of sequential customer profiles and asked competitors to predict a binary default indicator (no payment within 120 days of the latest statement date over an 18-month performance window).
+
+## Data
+
+The training set contains **458,913 customers** (roughly 5.5 million monthly rows) and the test set contains **924,621 customers** (roughly 11.4 million rows). Each customer has between **1 and 13 monthly statements**, each with **188 anonymised features** grouped into five semantic prefixes:
+
+- `D_*`: delinquency variables;
+- `S_*`: spend variables;
+- `P_*`: payment variables;
+- `B_*`: balance variables;
+- `R_*`: risk variables.
+
+To keep dataset size manageable, American Express **downsampled negative (non-default) customers to 5%** before release while retaining 100% of positive (default) customers. Consequently, positives make up roughly 25.9% of the training table rather than the underlying ~1.7% population rate. Many raw features contained small uniform noise injected for anonymisation; community work (notably by `raddar`) showed that flooring values back to integer/fixed-precision grids shrank storage by an order of magnitude and improved tree splits.
+
+## Evaluation metric
+
+The competition score $M$ averages two rank-based quantities: the **normalised Gini coefficient** $G$ and the **default rate captured at 4%** ($D$):
+
+$$
+M = \frac{1}{2}\big(G + D\big) .
+$$
+
+Because negative customers were downsampled to $5\%$, every customer $i$ is assigned a sample weight $w_i$ that restores the true population balance:
+
+$$
+w_i =
+\begin{cases}
+20 & \text{if } y_i = 0, \\
+1 & \text{if } y_i = 1 .
+\end{cases}
+$$
+
+Sorting all customers in descending order of predicted risk $\hat y_i$:
+
+- **$G = 2\,\mathrm{AUC}_w - 1$** is the weighted normalised Gini coefficient (equivalent to twice the weighted ROC AUC minus one).
+- **$D$** takes the highest-ranked customers until their cumulative weight reaches **4% of the total weighted population** $\sum_i w_i$, and computes the fraction of all true defaults captured in that top 4% slice:
+
+$$
+D = \frac{\sum_{i \in \mathrm{Top\,4\%}} y_i\, w_i}{\sum_{i=1}^{N} y_i\, w_i} .
+$$
+
+<Foundation id="roc-auc" />
+
+<Deep title="Why the 20× negative weight shapes both Gini and top-4% recall" kind="math">
+
+Let $N_+$ be the number of defaults and $N_-$ the number of non-defaults in the downsampled dataset. The total weighted population is $W = 20 N_- + N_+$. With $N_+ / (N_+ + N_-) \approx 0.259$, the true weighted default prevalence is
+
+$$
+\pi_{\mathrm{true}} = \frac{N_+}{20 N_- + N_+} \approx \frac{0.259}{20 \times 0.741 + 0.259} = \frac{0.259}{15.079} \approx 0.0172 \quad (1.72\%) .
+$$
+
+Now examine the $4\%$ cut-off: $0.04\,W \approx 0.603$ per raw customer. Because every false positive in the top $4\%$ consumes **20 units of weight**, whereas a true positive consumes **1 unit of weight**, a single false positive displaces twenty true positives from the $4\%$ budget.
+
+As a worked example, suppose a test set has $N_+ = 1{,}000$ positives and $N_- = 3{,}000$ negatives ($W = 61{,}000$, so the $4\%$ budget is $2{,}440$ weight units). If the top 1,000 predictions contain 800 true defaults ($800 \times 1 = 800$ weight) and 82 false positives ($82 \times 20 = 1{,}640$ weight), the $4\%$ weight budget is exhausted ($800 + 1{,}640 = 2{,}440$) and $D = 800 / 1{,}000 = 0.80$. Increasing false positives in the top slice by just 10 accounts consumes 200 additional weight units and forces 200 true defaults out of the cut-off if they sit at the boundary.
+
+Because both $G$ and $D$ depend solely on the **ranking** of predicted risk probabilities (and $D$ concentrates sensitivity near the top 4% tail), unweighted binary cross-entropy already preserves the Bayes-optimal rank ordering: shifting prior odds adds a constant to the log-odds, which is strictly monotonic. However, ensembling models with different score calibrations requires care (for example logit averaging or rank-consistent stacking) so that the top-4% tail is not distorted.
+</Deep>
+
+## Winning solution
+
+Team **Correlation** (Jixian Zhang, `jxzly`) won first place with a private score near **0.8097** and released the full multi-stage pipeline on GitHub (`jxzly/Kaggle-American-Express-Default-Prediction-1st-solution`). The solution pairs high-dimensional tabular feature engineering for gradient-boosted trees with deep sequence models reading the ordered monthly statements directly.
+
+<Pipeline steps={[
+  {tag: "Clean", title: "Denoised Parquet profiles", detail: "compact integer/float representations over 188 statement features"},
+  {tag: "Branch A", title: "Temporal tabular aggregations", detail: "per-customer stats, last-minus-mean, lag diffs → LightGBM (DART) & CatBoost"},
+  {tag: "Branch B", title: "13-month sequence networks", detail: "ordered statement tensors → GRU, 1D CNN & Transformer"},
+  {tag: "Stack", title: "5-fold OOF meta-ensemble", detail: "combines tree and neural out-of-fold predictions"}
+]} caption="Multi-branch tabular and sequence architecture of the winning American Express Default Prediction solution." />
+
+<Diagram
+  id="amex-statement-stack"
+  caption="Winning American Express Default Prediction pipeline: up to 13 monthly credit statements per customer feed both aggregated tabular features (LightGBM DART and CatBoost) and raw 13-step sequence models (GRU, 1D CNN and Transformer), combined by 5-fold stacking under the weighted M = 0.5(G + D) metric."
+/>
+
+<Foundation id="gradient-boosting" />
+
+### Branch A: Temporal feature engineering and GBDTs
+
+Gradient-boosted trees expect one fixed-width row per customer. To compress up to 13 statements of 188 features into tabular predictors without losing trajectory information, top solutions—including `jxzly`'s pipeline—construct several thousand structured features per account:
+
+- **Summary statistics:** `mean`, `std`, `min`, `max` and `last` for every numerical variable, plus `count`, `last`, `nunique` and first/last change flags for categorical variables.
+- **Last-statement contrasts:** differences (`last - mean`, `last - min`, `last - max`) and ratios (`last / mean`), measuring whether a customer's most recent balance or delinquency is deteriorating relative to their own 12-month baseline.
+- **Lag and slope features:** changes between consecutive statements ($x_T - x_{T-1}$, $x_T - x_{T-2}$) and windowed aggregations over the last 3 or 6 months.
+- **Cross-feature interactions:** ratios of balance to payment, spend to balance, and null-count profiles across statement history.
+
+**LightGBM with DART** (Dropouts meet Multiple Additive Regression Trees; Rashmi and Gilad-Bachrach, 2015) was widely reported across winning solutions to outperform standard GBDT on this dataset. By randomly dropping existing trees during boosting iterations, DART prevents early trees from dominating the ensemble and regularises high-dimensional tabular features, at the cost of longer training times. Combining LightGBM (GBDT and DART) with **CatBoost** added further tree diversity.
+
+<Foundation id="recurrent-networks" />
+
+### Branch B: Deep sequence models over monthly statements
+
+Aggregations discard the exact ordering and joint multi-variate timing of events (for example, a spend spike followed two months later by a missed payment). Sequence neural networks—**GRU**, **1D CNN** and **Transformer** encoders—receive the padded $(13 \times F)$ tensor of standardised monthly statements directly, accompanied by missingness indicators and time gaps between statements.
+
+Although single neural models typically scored slightly below the best LightGBM DART models on tabular credit data, their errors were weakly correlated with tree errors. Stacking tree out-of-fold predictions with neural sequence predictions yielded consistent gains on both local 5-fold CV and the private leaderboard.
+
+<Deep title="Weighted AmEx metric implementation" kind="code">
+
+A Nolad illustration in NumPy of the exact competition evaluation metric $M = \tfrac12(G + D)$ with $20\times$ negative weighting.
+
+```python
+import numpy as np
+
+def amex_metric(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    order = np.argsort(-y_pred)
+    y = y_true[order]
+    w = np.where(y == 0, 20.0, 1.0)
+
+    # D: default capture rate at top 4% of weighted population
+    cum_w = np.cumsum(w)
+    cutoff = 0.04 * cum_w[-1]
+    d_score = y[cum_w <= cutoff].sum() / max(y.sum(), 1)
+
+    # G: weighted normalised Gini coefficient
+    lorentz = np.cumsum(y) / max(y.sum(), 1)
+    random_baseline = cum_w / cum_w[-1]
+    gini_pred = np.sum((lorentz - random_baseline) * w)
+    # Maximum possible Gini (perfect ranking)
+    y_opt = np.sort(y_true)[::-1]
+    w_opt = np.where(y_opt == 0, 20.0, 1.0)
+    cum_w_opt = np.cumsum(w_opt)
+    lorentz_opt = np.cumsum(y_opt) / max(y_opt.sum(), 1)
+    gini_opt = np.sum((lorentz_opt - cum_w_opt / cum_w_opt[-1]) * w_opt)
+    g_score = gini_pred / gini_opt
+    return 0.5 * (g_score + d_score)
+```
+</Deep>
+
+<Foundation id="ensembling-tta" />
+
+## Comparison with other competitions
+
+- **Optiver Trading at the Close** also fused gradient-boosted trees with GRU and Transformer models on financial time series, showing the same complementarity between engineered tabular statistics and sequence neural networks.
+- **ISIC 2024 Skin Cancer Detection** shares a focus on the high-precision tail of the ROC curve (partial AUC above 80% sensitivity versus AmEx's top-4% capture rate).
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | 64+ GB RAM workstation and GPU for multi-thousand-feature DART LightGBM, CatBoost and sequence neural networks. |
+| Bank credit-risk team | A compact feature set with one LightGBM/CatBoost model and one GRU scores millions of accounts in minutes per monthly billing cycle. |
+| Regulated underwriting | Requires calibrated probabilities (re-adjusting for the 20:1 training sample weight via Bayes' rule), SHAP reason codes and quarterly vintage stability monitoring. |
+
+<Callout kind="deploy" title="Reduced configuration">
+A single 5-fold LightGBM (or CatBoost) model over last-statement, mean/std and last-minus-mean features captures most of the ranking power on a single server, and adding one lightweight 13-step GRU provides the main cross-family ensemble lift. Before using scores as probabilities of default, shift logits by $-\ln 20 \approx -2.996$ to undo the 5% negative downsampling.
+</Callout>

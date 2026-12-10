@@ -1,0 +1,30 @@
+---
+id: test-time-training
+title: Test-time training and product-of-experts scoring
+kind: ml
+summary: Updating low-rank weights on each test task's demonstration examples before inference lets a small language model adapt to novel rules, while symmetry augmentations provide consensus scoring.
+---
+
+Standard few-shot prompting feeds a task's demonstration pairs $(x_1, y_1), \dots, (x_k, y_k)$ and test query $x^*$ into a frozen language model's context window. When a task defines an unfamiliar abstract transformation, in-context attention alone often fails to internalise the rule reliably, especially for compact models.
+
+### Per-task LoRA test-time training (TTT)
+
+**Test-time training** temporarily updates the model's parameters on the specific test task before generating the answer for $x^*$, then discards the update before moving to the next task. Given $k$ demonstration pairs for task $\mathcal{T}$ and a group $\mathcal{G}$ of rule-preserving symmetries (for example rotations, reflections and colour permutations on a 2D grid), each transformation $g \in \mathcal{G}$ yields a synthetic task instance whose demonstrations are $\big(g(x_1), g(y_1)\big), \dots, \big(g(x_k), g(y_k)\big)$.
+
+Starting from a base model with frozen weights $W_0$, a low-rank adapter (**LoRA**) adds a small trainable update $\Delta W = B A$ with $B \in \mathbb{R}^{d_{\mathrm{out}} \times r}$ and $A \in \mathbb{R}^{r \times d_{\mathrm{in}}}$, $r \ll \min(d_{\mathrm{in}}, d_{\mathrm{out}})$. The adapter is trained for a few gradient steps to minimise the leave-one-out next-token cross-entropy on the augmented demonstrations:
+
+$$
+\mathcal{L}_{\mathrm{TTT}}(\Delta W) = -\,\mathbb{E}_{g \in \mathcal{G},\, j \in \{1,\dots,k\}} \log p_{W_0 + \Delta W}\!\Big(g(y_j) \;\Big|\; g(x_j),\ \big\{(g(x_i), g(y_i))\big\}_{i \ne j}\Big) .
+$$
+
+Because only the LoRA matrices are updated and reset after each task, the model can specialise aggressively to task $\mathcal{T}$ without forgetting its general pre-training across tasks.
+
+### Product-of-experts scoring over symmetries
+
+At inference, the adapted model evaluates candidate answers $\hat y$ under several symmetries $g \in \mathcal{G}'$: each transformed candidate $g(\hat y)$ is scored given the transformed demonstrations and query $g(x^*)$. Treating each perspective $g$ as an independent expert, the **product-of-experts (PoE)** log-score sums the log-probabilities across perspectives:
+
+$$
+\log S(\hat y) = \sum_{g \in \mathcal{G}'} \log p_{W_0 + \Delta W}\!\big(g(\hat y) \mid g(\mathcal{T}),\, g(x^*)\big) .
+$$
+
+A candidate $\hat y$ that achieves high probability under only one accidental orientation is penalised by the perspectives that assign it low probability, whereas a candidate consistent with the underlying geometric rule receives high probability under every symmetry.

@@ -1,0 +1,194 @@
+---
+slug: kuzushiji-recognition
+title: "Kuzushiji Recognition (2019)"
+shortTitle: Kuzushiji Recognition
+kaggleSlug: kuzushiji-recognition
+kaggleUrl: https://www.kaggle.com/competitions/kuzushiji-recognition
+platform: Kaggle
+year: 2019
+dates: { start: "2019-07-18", end: "2019-10-14" }
+host: ROIS-DS Center for Open Data in the Humanities (CODH)
+domain: humanities
+dataTypes: [images]
+taskTypes: [detection, transcription]
+field: Historical document analysis and digital humanities
+modality: [Scanned Edo-period Japanese woodblock-printed book pages]
+tasks: [dense character localisation and multi-thousand-class recognition]
+techniques:
+  - object-detection
+  - point-detection
+  - cnn-backbones
+  - domain-augmentation
+  - ensembling
+  - tta
+metric:
+  name: Modified F1 score
+  summary: "Micro-averaged F1 score where a predicted (Unicode label, x, y) point counts as a true positive if its label matches and its centre falls inside an unmatched ground-truth character bounding box."
+constraints: { runtime: "Predictions submitted as a file (up to 1,200 character predictions per page)", hardware: "Participants' own hardware", internet: true }
+summary: "The competition asked participants to locate and transcribe cursive historical Japanese characters (Kuzushiji) across scanned pages of Edo-period woodblock-printed books from the Center for Open Data in the Humanities, evaluated by a modified point-in-box F1 score across thousands of Unicode classes. The winning solution by tascj moved beyond single-stage heatmap detectors to a Cascade R-CNN paired with High-Resolution Network backbones (HRNet-w32 and HRNet-w48), trained on multi-scale 1024 × 1024 crops and evaluated on full pages with multi-scale test-time augmentation to score 0.950 F1."
+winningIdea: "Maintaining parallel high-resolution feature streams throughout the backbone with HRNet-w32 and HRNet-w48 preserves the delicate brush strokes of densely packed cursive characters, while a three-stage Cascade R-CNN progressively refines character localisation and classification directly from multi-scale 1024 × 1024 training crops."
+solutions:
+  - rank: 1
+    team: tascj
+    members: [{ name: "tascj" }]
+    writeup: https://github.com/tascj/kaggle-kuzushiji-recognition
+    code:
+      - { label: "1st-place code and pretrained weights", url: "https://github.com/tascj/kaggle-kuzushiji-recognition" }
+  - rank: 8
+    team: t-hanya
+    members: [{ name: "t-hanya" }]
+    writeup: https://www.kaggle.com/competitions/kuzushiji-recognition
+    note: "Representative two-stage anchor-free pipeline: CenterNet heatmap character detection followed by a MobileNetV3 crop classifier."
+deployability:
+  score: 5
+  verdict: "Both the full Cascade R-CNN + HRNet codebase and pretrained weights are publicly released on GitHub, and a single HRNet-w32 Cascade R-CNN transcribes high-resolution historical manuscript pages in under a second on one GPU. Libraries and digital-humanities archives can deploy it directly as a draft-transcription aid for scholars."
+  inference: "Full-page Cascade R-CNN inference runs in under a second per scanned manuscript page on a single GPU (without multi-scale TTA)."
+  models: "Cascade R-CNN with HRNet-w32 and HRNet-w48 backbones ensembled with multi-scale test-time augmentation."
+  training: "Trained on 1024 × 1024 random crops across progressive multi-scale schedules (512–768 then 768–1280) to stay within standard GPU memory."
+  externalData: "Standard ImageNet-pretrained HRNet backbones."
+  licences:
+    code: "Public GitHub repository (tascj/kaggle-kuzushiji-recognition; check licence file)."
+    data: "CODH Kuzushiji dataset under CC BY-SA 4.0."
+    weights: "Released via GitHub Releases in the winner's repository."
+  risks:
+    - "Training manuscripts come from Edo-period woodblock prints curated by CODH; handwritten calligraphy, insect damage, ink bleed-through and earlier historical periods introduce domain shift."
+    - "Rare Kanji characters appear only a handful of times in training (extreme long tail across >4,000 Unicode code points), reducing recall on rare vocabulary."
+    - "Character-level detection does not determine vertical reading order across multi-column pages or marginalia; a layout/reading-order post-processor is needed for plain-text transcription."
+related:
+  - vesuvius-challenge-ink-detection
+  - tensorflow-great-barrier-reef
+  - biohub-cell-tracking-during-development
+papers:
+  - { label: "Clanuwat T., Lamb A., Kitamoto A. (2019). KuroNet: Pre-modern Japanese Kuzushiji character recognition with deep learning. ICDAR.", url: "https://arxiv.org/abs/1910.09433" }
+  - { label: "Cai Z., Vasconcelos N. (2018). Cascade R-CNN: Delving into high quality object detection. CVPR.", url: "https://arxiv.org/abs/1712.00726" }
+  - { label: "Sun K. et al. (2019). Deep high-resolution representation learning for visual recognition (HRNet). CVPR.", url: "https://arxiv.org/abs/1902.09212" }
+dataLinks:
+  - { label: "Competition data (Kaggle)", url: "https://www.kaggle.com/competitions/kuzushiji-recognition/data" }
+  - { label: "CODH Kuzushiji Open Dataset", url: "https://codh.rois.ac.jp/char-shape/" }
+priority: 11
+updated: "2026-12-09"
+---
+
+## Background
+
+Before Japan's 1900 script standardisation reform, books and official documents were written and woodblock-printed in **Kuzushiji**—cursive Japanese script combining kana variants (*hentaigana*) and cursive kanji. Millions of pre-modern historical volumes sit in libraries and archives worldwide, yet fewer than 0.01% of modern Japanese readers can read Kuzushiji fluently. Manual transcription by specialists is far too slow to make this heritage searchable.
+
+The **ROIS-DS Center for Open Data in the Humanities (CODH)** released high-resolution scanned pages of Edo-period woodblock-printed books with character-level bounding boxes and Unicode labels, asking competitors to detect and classify every character on unseen manuscript pages.
+
+<Deep title="Visual challenges of Kuzushiji manuscripts" kind="domain">
+
+- **Dense vertical columns:** a single double-page spread can contain hundreds of characters packed tightly in vertical columns, often touching or connected by continuous brush strokes (*renmen*).
+- **Extreme class imbalance across thousands of classes:** the competition dictionary spans over 4,000 Unicode code points; common kana particles appear tens of thousands of times while rare kanji appear once or not at all in training.
+- **Scale variation:** main body text, interlinear phonetic glosses (*furigana*), headings and illustrations coexist at vastly different glyph sizes on the same page.
+</Deep>
+
+## Data
+
+The training set provides **3,881 scanned pages** (roughly 683,000 labelled character bounding boxes across thousands of Unicode classes) alongside an explicit Unicode translation table, and the test set contains **4,150 pages** from held-out historical books. Pages are large high-resolution images (often exceeding 2,000–3,000 pixels on a side), making full-page training at native resolution prohibitive in GPU memory without cropping.
+
+## Evaluation metric
+
+For each test page, participants submit a list of `(Unicode label, x, y)` character centres (up to 1,200 predictions per page). A prediction is counted as a **true positive** if:
+
+1. its predicted Unicode label equals the ground-truth label,
+2. its coordinates $(x, y)$ fall **strictly inside** the ground-truth bounding box, and
+3. that ground-truth box has not already been matched by another prediction.
+
+With global counts $\mathrm{TP}$, $\mathrm{FP}$ and $\mathrm{FN}$ summed across all test pages, the score is the **modified micro-averaged F1**:
+
+$$
+P = \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FP}},
+\qquad
+R = \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FN}},
+\qquad
+F_1 = \frac{2 P R}{P + R} = \frac{2\,\mathrm{TP}}{2\,\mathrm{TP} + \mathrm{FP} + \mathrm{FN}} .
+$$
+
+<Foundation id="precision-recall-fbeta" />
+
+<Deep title="Why bounding-box supervision still helps a point-in-box metric" kind="math">
+
+Although the metric grades only a single centre point $(x, y)$ per character, ground-truth bounding boxes $(x_1, y_1, x_2, y_2)$ are provided during training. Two consequences follow:
+
+1. **Tight localisation directly prevents class confusion:** adjacent vertical glyphs can touch or overlap slightly. A predicted point displaced by even 8–10 pixels can land inside the neighbouring character's box, simultaneously creating one false positive and one false negative (reducing $F_1$ twice as hard as a single miss).
+2. **Multi-stage IoU refinement (Cascade R-CNN):** in a standard single-stage detector trained at $\mathrm{IoU} \ge 0.5$, proposals with IoU $0.55$ and $0.95$ receive identical positive supervision, yielding loose boxes and off-centre points. Cascade R-CNN trains three sequential heads at rising IoU thresholds ($0.5 \to 0.6 \to 0.7$), sharpening box boundaries so that box centres $(x_1 + x_2)/2, (y_1 + y_2)/2$ land cleanly inside tightly packed cursive glyphs.
+</Deep>
+
+## Winning solution
+
+Solo competitor **`tascj`** won first place with a leaderboard score of **0.950** and released both training code and pretrained weights (`tascj/kaggle-kuzushiji-recognition`). While many competitors adopted anchor-free heatmap detectors (CenterNet) followed by a separate crop classifier, `tascj` achieved first place with a **Cascade R-CNN** object detector built on **HRNet-w32** and **HRNet-w48** backbones.
+
+<Pipeline steps={[
+  {tag: "Crop", title: "Multi-scale 1024 × 1024 crops", detail: "dynamic training scales (512–768 then 768–1280) to fit GPU memory"},
+  {tag: "Backbone", title: "HRNet-w32 & HRNet-w48", detail: "maintains parallel high-resolution streams across all stages"},
+  {tag: "Detect", title: "3-stage Cascade R-CNN", detail: "progressive IoU box refinement + character classification"},
+  {tag: "Infer", title: "Full-page multi-scale TTA", detail: "ensembles HRNet-w32 and HRNet-w48 across scales → 0.950 F1"}
+]} caption="tascj's 1st-place Cascade R-CNN + HRNet pipeline for Kuzushiji Recognition." />
+
+<Diagram
+  id="kuzushiji-cascade-hrnet"
+  caption="tascj's 1st-place Kuzushiji Recognition pipeline: 1024 × 1024 multi-scale training crops feed HRNet-w32 and HRNet-w48 backbones that preserve fine cursive brush strokes at high resolution, followed by 3-stage Cascade R-CNN refinement and full-page multi-scale TTA ensembling (0.950 F1)."
+/>
+
+<Foundation id="detection-basics" />
+
+### Why HRNet suited dense cursive text
+
+Standard classification backbones (ResNet, EfficientNet) downsample spatial resolution rapidly from stride 4 down to stride 32 and only recover high resolution via top-down upsampling in a Feature Pyramid Network. Fine ink strokes distinguishing similar cursive kanji can blur during repeated downsampling.
+
+**HRNet** (Sun et al., 2019) maintains a **high-resolution convolutional stream in parallel** from input to output, repeatedly fusing multi-scale information across lower-resolution branches without discarding spatial precision. Paired with Cascade R-CNN (Cai and Vasconcelos, 2018), HRNet-w32 and HRNet-w48 preserved glyph detail across both large headings and tiny *furigana* annotations.
+
+### Multi-scale crop training and full-page inference
+
+Training directly on full 3,000-pixel manuscript pages would exhaust GPU memory and limit batch diversity. `tascj` trained on **1024 × 1024 crops** using a progressive multi-scale schedule—starting at scales **512–768** and expanding to **768–1280**—so the detector encountered characters across a broad spectrum of pixel sizes.
+
+At inference time, models ran directly on **full pages** (up to a maximum side cap) with **multi-scale Test-Time Augmentation (TTA)**, avoiding tile-boundary cuts through characters. Ensembling **HRNet-w32** and **HRNet-w48** boosted the final leaderboard score to **0.950**.
+
+<Deep title="Point-in-box F1 matching logic" kind="code">
+
+A Nolad illustration of the Kuzushiji modified F1 matching step for one page.
+
+```python
+def score_page(preds, boxes):
+    """
+    preds: list of (label, x, y) sorted by descending confidence
+    boxes: list of (label, x1, y1, x2, y2) ground-truth boxes
+    """
+    matched = [False] * len(boxes)
+    tp = fp = 0
+    for plabel, px, py in preds:
+        hit = False
+        for i, (blabel, x1, y1, x2, y2) in enumerate(boxes):
+            if not matched[i] and plabel == blabel and x1 <= px <= x2 and y1 <= py <= y2:
+                matched[i] = True
+                hit = True
+                break
+        if hit:
+            tp += 1
+        else:
+            fp += 1
+    fn = len(boxes) - sum(matched)
+    return tp, fp, fn
+```
+</Deep>
+
+## Other top solutions
+
+Anchor-free **CenterNet** pipelines were the main architectural alternative—for example **8th place (`t-hanya`)**, which predicted character centre heatmaps with CenterNet and cropped each detected glyph for a dedicated **MobileNetV3** classifier. Separating localisation from 4,000-way classification simplifies handling the extreme class long tail (allowing ArcFace, focal loss or class-balanced sampling in stage 2), whereas `tascj`'s unified Cascade R-CNN + HRNet pipeline delivered superior end-to-end accuracy when given sufficient multi-scale resolution.
+
+## Comparison with other competitions
+
+- **Vesuvius Challenge Ink Detection** is the other `humanities` report in this catalogue: Vesuvius recovers invisible carbon ink from 3D micro-CT scans of rolled Herculaneum papyri, whereas Kuzushiji transcribes visible cursive brush script from 2D woodblock scans into Unicode text.
+- **TensorFlow Great Barrier Reef** also relied on high-resolution multi-scale object detection (`YOLOv5l6`) for dense small targets.
+
+## Compute and deployment
+
+| Setting | Requirements |
+| --- | --- |
+| Competition | Multi-GPU training for multi-scale HRNet-w32/w48 Cascade R-CNN; full-page multi-scale TTA inference. |
+| Library / digital humanities archive | Single released HRNet-w32 Cascade R-CNN checkpoint from `tascj/kaggle-kuzushiji-recognition` transcribes pages in under a second on one GPU. |
+| Scholarly reading workflow | Add a vertical-column reading-order sorter and human-in-the-loop review interface for rare kanji and damaged pages. |
+
+<Callout kind="deploy" title="Reduced configuration">
+A single HRNet-w32 Cascade R-CNN model using the released GitHub weights runs directly on full scanned pages without multi-scale TTA. Pair it with a geometric column-ordering heuristic to convert character points into readable vertical Japanese text, flagging low-confidence glyphs for philologist review.
+</Callout>
